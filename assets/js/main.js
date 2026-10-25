@@ -172,9 +172,11 @@ function initContact() {
   ];
   if (STORE.email) rows.push(["Email", STORE.email]);
   rows.push(["Address", STORE.address]);
+  const handle = String(STORE.instagram || "").replace(/\/+$/, "").split("/").pop();
+  const instaLabel = handle ? `@${handle}` : "Instagram";
   list.innerHTML = rows.map(([label, value]) => (
     `<li><span class="k">${escapeHtml(label)}</span><span>${escapeHtml(value)}</span></li>`
-  )).join("") + `<li><span class="k">Instagram</span><span><a id="cInsta" target="_blank" rel="noopener">Follow us</a></span></li>`;
+  )).join("") + `<li><span class="k">Instagram</span><span><a id="cInsta" target="_blank" rel="noopener">${escapeHtml(instaLabel)}</a></span></li>`;
   setHref("cInsta", STORE.instagram);
 }
 
