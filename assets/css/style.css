@@ -243,6 +243,8 @@ button, input { font-family: inherit; }
 .glance .eyebrow { color: var(--gold-on-navy); }
 .glance h2 { color: #fff; font-size: 1.55rem; margin-bottom: 8px; }
 .glance p { color: rgba(255, 255, 255, 0.84); margin: 0; max-width: none; font-size: 0.98rem; }
+.glance img.cat-cover { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; margin-bottom: 14px; display: block; }
+.glance img.cat-cover[hidden] { display: none; }
 .glance-list { margin-top: 8px; }
 .glance-list li {
   padding: 12px 0;

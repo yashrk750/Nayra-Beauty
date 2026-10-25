@@ -166,7 +166,7 @@ function rowsLookValid(rows) {
   return rows.some((row) => row.name && (row.category || row.id));
 }
 
-const CACHE_KEY = "nayra_catalogue_cache_v5";
+const CACHE_KEY = "nayra_catalogue_cache_v6";
 
 function catalogueSourceId() {
   return `${STORE.catalogueJsonUrl || ""}|${STORE.catalogueSheetCsvUrl || ""}`;
@@ -180,20 +180,37 @@ function readCatalogueCache() {
     const maxAge = (Number(STORE.catalogueCacheMinutes) || 5) * 60 * 1000;
     if (!parsed || parsed.source !== catalogueSourceId() || !Array.isArray(parsed.rows) || !parsed.rows.length) return null;
     if (Date.now() - parsed.savedAt > maxAge) return null;
+    applyCategoryCovers(parsed.covers);
     return parsed.rows;
   } catch (e) {
     return null;
   }
 }
 
-function writeCatalogueCache(rows) {
+function writeCatalogueCache(rows, covers) {
   try {
     sessionStorage.setItem(CACHE_KEY, JSON.stringify({
       source: catalogueSourceId(),
       savedAt: Date.now(),
       rows,
+      covers: covers || {},
     }));
   } catch (e) { /* private mode and full storage can refuse */ }
+}
+
+function applyCategoryCovers(covers) {
+  if (!covers || typeof covers !== "object") return;
+  CATEGORIES.forEach((category) => {
+    const image = String(covers[category.slug] || "").trim();
+    if (/^https?:\/\//i.test(image)) category.image = image;
+  });
+}
+
+async function fetchJsonFeed(url) {
+  const data = JSON.parse(await fetchCatalogueText(url));
+  const rows = payloadToRows(data).map(normalizeItem).filter((row) => row.name);
+  const covers = data && data.covers && typeof data.covers === "object" ? data.covers : {};
+  return { rows: rowsLookValid(rows) ? rows : [], covers };
 }
 
 async function fetchCatalogueText(url) {
@@ -244,7 +261,7 @@ async function loadCatalogueOnce() {
     if (cached) return { items: cached.map(normalizeItem), status: "cached" };
   }
 
-  const [csvRows, jsonRows] = await Promise.all([
+  const [csvRows, jsonFeed] = await Promise.all([
     STORE.catalogueSheetCsvUrl
       ? fetchCatalogueRows(STORE.catalogueSheetCsvUrl, "csv").catch((error) => {
           console.warn("Could not load catalogue from csv:", error);
@@ -252,15 +269,16 @@ async function loadCatalogueOnce() {
         })
       : Promise.resolve([]),
     STORE.catalogueJsonUrl
-      ? fetchCatalogueRows(STORE.catalogueJsonUrl, "json").catch((error) => {
+      ? fetchJsonFeed(STORE.catalogueJsonUrl).catch((error) => {
           console.warn("Could not load catalogue from json:", error);
-          return [];
+          return { rows: [], covers: {} };
         })
-      : Promise.resolve([]),
+      : Promise.resolve({ rows: [], covers: {} }),
   ]);
-  const rows = csvRows.length ? mergeCataloguePhotos(csvRows, jsonRows) : jsonRows;
+  applyCategoryCovers(jsonFeed.covers);
+  const rows = csvRows.length ? mergeCataloguePhotos(csvRows, jsonFeed.rows) : jsonFeed.rows;
   if (rows.length) {
-    writeCatalogueCache(rows);
+    writeCatalogueCache(rows, jsonFeed.covers);
     return { items: rows, status: "live" };
   }
   return { items: [], status: "error" };

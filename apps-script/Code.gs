@@ -11,12 +11,12 @@
  * The first row must be headers. Required: id, name, category, availability.
  * Optional: tags, note, photos, photo, photo1, photo2, photo3, photo4, photo5.
  * Phone photos: deploy this script as a web app (Execute as Me, access Anyone),
- * then run setupPhotoForm. Open the link it shows on your phone, pick the product,
- * and choose the pictures. The file names can stay as they are.
+ * then run setupPhotoForm. Open the link it shows on your phone. Pick a category,
+ * then a product. Add a photo from the gallery or the camera, delete one, or
+ * set it as that category's cover. One photo is saved at a time so the script
+ * does not run past Google's time limit.
  *
- * Optional: leave the photos cell empty and drop files in the Drive folder below,
- * named like the product id (P001-1.jpg). A pasted https or Drive share link
- * in the photos cell is also used.
+ * A pasted https or Drive share link in the photos cell is also used.
  *
  * PHOTO_FOLDER_ID is the id in the folder URL, after /folders/.
  */
@@ -32,34 +32,15 @@ var ALLOWED_CATEGORIES = [
 ];
 
 var ALLOWED_AVAILABILITY = ["available", "limited", "ask", "soldout"];
-
-function photoFolderIndex() {
-  var index = {};
-  if (!PHOTO_FOLDER_ID) return index;
-  var folder = DriveApp.getFolderById(PHOTO_FOLDER_ID);
-  var files = folder.getFiles();
-  while (files.hasNext()) {
-    var file = files.next();
-    var name = String(file.getName() || "");
-    var base = name.replace(/\.[^.]+$/, "").toLowerCase();
-    var match = base.match(/^([a-z]+\d+)(?:-|$)/);
-    if (!match) continue;
-    try {
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (err) { /* the website can only show files that are already shared */ }
-    if (!index[match[1]]) index[match[1]] = [];
-    index[match[1]].push({
-      name: base,
-      url: "https://lh3.googleusercontent.com/d/" + file.getId() + "=w1200",
-    });
-  }
-  Object.keys(index).forEach(function (key) {
-    index[key].sort(function (a, b) {
-      return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
-    });
-  });
-  return index;
-}
+var CATEGORY_LABELS = {
+  "purses-bags": "Purses & Bags",
+  "bangles": "Bangles",
+  "imitation-jewellery": "Imitation Jewellery",
+  "cosmetics": "Cosmetics",
+  "hair-accessories": "Hair Accessories",
+  "gift-items": "Gift Items",
+  "seasonal": "Seasonal Products",
+};
 
 function onOpen() {
   SpreadsheetApp.getUi()
@@ -132,89 +113,270 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
+function splitPhotoLinks(value) {
+  var text = String(value || "").trim();
+  if (!text) return [];
+  var urls = [];
+  text.split(/\n+/).forEach(function (line) {
+    line.split(/,\s*(?=https?:\/\/)/i).forEach(function (part) {
+      part = String(part || "").trim();
+      if (/^https?:\/\//i.test(part)) urls.push(part);
+    });
+  });
+  return urls;
+}
+
+function driveIdFromUrl(url) {
+  var text = String(url || "");
+  var fromPath = text.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (fromPath) return fromPath[1];
+  var fromQuery = text.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  return fromQuery ? fromQuery[1] : "";
+}
+
+function samePhoto(a, b) {
+  if (String(a || "") === String(b || "")) return true;
+  var left = driveIdFromUrl(a);
+  var right = driveIdFromUrl(b);
+  return !!(left && left === right);
+}
+
+function readCovers() {
+  var raw = PropertiesService.getScriptProperties().getProperty("CATEGORY_COVERS") || "{}";
+  var covers = {};
+  try { covers = JSON.parse(raw) || {}; } catch (err) { covers = {}; }
+  var clean = {};
+  Object.keys(covers).forEach(function (slug) {
+    var url = String(covers[slug] || "").trim();
+    if (ALLOWED_CATEGORIES.indexOf(slug) !== -1 && /^https?:\/\//i.test(url)) clean[slug] = url;
+  });
+  return clean;
+}
+
+function sheetRows() {
+  var sheet = catalogueSheet();
+  var values = sheet.getDataRange().getValues();
+  if (!values.length) return { sheet: sheet, headers: [], rows: [] };
+  var headers = values.shift().map(function (header) {
+    return String(header || "").trim().toLowerCase();
+  });
+  return { sheet: sheet, headers: headers, rows: values };
+}
+
+function listProducts() {
+  var table = sheetRows();
+  var idCol = table.headers.indexOf("id");
+  var nameCol = table.headers.indexOf("name");
+  var categoryCol = table.headers.indexOf("category");
+  var photoCol = table.headers.indexOf("photos");
+  if (photoCol === -1) photoCol = table.headers.indexOf("photo");
+  if (idCol === -1 || nameCol === -1) return [];
+  var products = [];
+  table.rows.forEach(function (row) {
+    var id = String(row[idCol] || "").trim();
+    var name = String(row[nameCol] || "").trim();
+    if (!id || !name) return;
+    products.push({
+      id: id,
+      name: name,
+      category: categoryCol === -1 ? "" : String(row[categoryCol] || "").trim(),
+      photos: photoCol === -1 ? [] : splitPhotoLinks(row[photoCol]),
+    });
+  });
+  return products;
+}
+
+function getUploadData() {
+  var categories = ALLOWED_CATEGORIES.map(function (slug) {
+    return { slug: slug, label: CATEGORY_LABELS[slug] || slug };
+  });
+  return { categories: categories, covers: readCovers(), products: listProducts() };
+}
+
+function photoFolder() {
+  var folder = DriveApp.getRootFolder();
+  try { if (PHOTO_FOLDER_ID) folder = DriveApp.getFolderById(PHOTO_FOLDER_ID); } catch (err) { /* keep the photo in My Drive */ }
+  return folder;
+}
+
+function saveProductPhoto(productId, file) {
+  productId = String(productId || "").trim();
+  if (!productId) throw new Error("Choose a product.");
+  if (!file || !file.data) throw new Error("Choose a photo.");
+  var blob = Utilities.newBlob(Utilities.base64Decode(file.data), file.mime || "image/jpeg", file.name || "photo.jpg");
+  var created = photoFolder().createFile(blob);
+  try { created.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) { /* share the file from Drive if this is blocked */ }
+  var url = "https://lh3.googleusercontent.com/d/" + created.getId() + "=w1200";
+  appendPhotosToRow(productId, [url]);
+  return { url: url };
+}
+
+function deleteProductPhoto(productId, url) {
+  productId = String(productId || "").trim();
+  url = String(url || "").trim();
+  if (!productId || !url) throw new Error("Choose a photo to remove.");
+  var table = sheetRows();
+  var idCol = table.headers.indexOf("id");
+  var photoCol = table.headers.indexOf("photos");
+  if (photoCol === -1) photoCol = table.headers.indexOf("photo");
+  if (idCol === -1 || photoCol === -1) throw new Error("The sheet needs id and photos columns.");
+  for (var r = 0; r < table.rows.length; r++) {
+    if (String(table.rows[r][idCol] || "").trim().toLowerCase() !== productId.toLowerCase()) continue;
+    var kept = splitPhotoLinks(table.rows[r][photoCol]).filter(function (link) { return !samePhoto(link, url); });
+    table.sheet.getRange(r + 2, photoCol + 1).setValue(kept.join("\n"));
+    var fileId = driveIdFromUrl(url);
+    if (fileId) {
+      try { DriveApp.getFileById(fileId).setTrashed(true); } catch (err) { /* the link is already gone from the sheet */ }
+    }
+    var covers = readCovers();
+    var changed = false;
+    Object.keys(covers).forEach(function (slug) {
+      if (samePhoto(covers[slug], url)) { delete covers[slug]; changed = true; }
+    });
+    if (changed) PropertiesService.getScriptProperties().setProperty("CATEGORY_COVERS", JSON.stringify(covers));
+    return { removed: true };
+  }
+  throw new Error("That product was not found.");
+}
+
+function setCategoryCover(category, url) {
+  category = String(category || "").trim();
+  url = String(url || "").trim();
+  if (ALLOWED_CATEGORIES.indexOf(category) === -1) throw new Error("Choose a category.");
+  if (!/^https?:\/\//i.test(url)) throw new Error("Choose a photo to use as the cover.");
+  var covers = readCovers();
+  covers[category] = url;
+  PropertiesService.getScriptProperties().setProperty("CATEGORY_COVERS", JSON.stringify(covers));
+  return { covers: covers };
+}
+
 function uploadPage() {
-  var options = productChoices().map(function (choice) {
-    var id = choice.split("|")[0].trim();
-    return '<option value="' + escapeHtml(id) + '">' + escapeHtml(choice) + "</option>";
-  }).join("");
   var html = [
     "<!DOCTYPE html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
     "<style>",
     "body{margin:0;font-family:sans-serif;background:#F6F3EE;color:#10233F}",
-    "main{max-width:32rem;margin:0 auto;padding:24px 16px 48px}",
-    "h1{font-size:1.6rem;margin:0 0 8px}",
-    "p{line-height:1.5}",
-    "label{display:block;font-weight:600;margin-top:18px}",
-    "select,button{width:100%;font-size:16px;padding:12px;border-radius:10px}",
+    "main{max-width:36rem;margin:0 auto;padding:24px 16px 64px}",
+    "h1{font-size:1.6rem;margin:0 0 8px} h2{font-size:1.05rem;margin:22px 0 8px}",
+    "p{line-height:1.5} label{display:block;font-weight:600;margin-top:18px}",
+    "select,button{width:100%;font-size:16px;padding:12px;border-radius:10px;box-sizing:border-box}",
     "select{border:1px solid #E4DDD4;background:#fff}",
-    "input{display:block;margin-top:8px;font-size:16px}",
-    "button{margin-top:20px;border:0;background:#10233F;color:#fff}",
+    "button{margin-top:8px;border:0;background:#10233F;color:#fff}",
     "button:disabled{opacity:.6}",
+    ".row{display:grid;grid-template-columns:1fr 1fr;gap:8px}",
+    ".pick{position:absolute;width:1px;height:1px;opacity:0}",
+    "#coverImg{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#10233F;display:block}",
+    "#coverImg[hidden],#coverEmpty[hidden]{display:none}",
+    ".grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}",
+    ".card{background:#fff;border:1px solid #E4DDD4;border-radius:12px;overflow:hidden}",
+    ".card img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#10233F}",
+    ".card p{margin:8px 10px 0;font-size:13px}",
+    ".card button{width:calc(100% - 20px);margin:8px 10px}",
+    ".card .ghost{background:#fff;color:#10233F;border:1px solid #E4DDD4}",
+    ".card .danger{background:#fff;color:#8A2E2E;border:1px solid #E4DDD4}",
     "#msg{min-height:1.5em}",
     "</style></head><body><main>",
-    "<h1>Add photos</h1>",
-    "<p>Pick the product, then choose the pictures from your phone. The file names can stay as they are.</p>",
-    "<label for=\"product\">Product</label>",
-    "<select id=\"product\">" + options + "</select>",
-    "<label for=\"files\">Photos</label>",
-    "<input id=\"files\" type=\"file\" accept=\"image/*\" multiple>",
-    "<button id=\"save\" type=\"button\">Save photos</button>",
-    "<p id=\"msg\"></p>",
+    "<h1>Category photos</h1>",
+    "<p>Pick a category, then a product. Add a picture from your gallery or camera. The pictures already in that category are shown below.</p>",
+    "<label for=\"category\">Category</label><select id=\"category\"></select>",
+    "<h2>Category cover</h2><img id=\"coverImg\" alt=\"\" hidden><p id=\"coverEmpty\">No cover yet. Use Set as cover on a photo below.</p>",
+    "<label for=\"product\">Product</label><select id=\"product\"></select>",
+    "<div class=\"row\">",
+    "<button id=\"galleryBtn\" type=\"button\">Choose from gallery</button>",
+    "<button id=\"cameraBtn\" type=\"button\">Take a photo</button>",
+    "</div>",
+    "<input id=\"gallery\" class=\"pick\" type=\"file\" accept=\"image/*\" multiple>",
+    "<input id=\"camera\" class=\"pick\" type=\"file\" accept=\"image/*\" capture=\"environment\">",
+    "<h2>Photos in this category</h2><div id=\"photos\" class=\"grid\"></div>",
+    "<p id=\"msg\">Loading…</p>",
     "<script>",
-    "document.getElementById('save').onclick=function(){",
-    "var input=document.getElementById('files');",
-    "var msg=document.getElementById('msg');",
-    "var button=document.getElementById('save');",
-    "var files=input.files;",
-    "if(!files.length){msg.textContent='Choose at least one photo.';return;}",
-    "button.disabled=true;msg.textContent='Uploading…';",
-    "var jobs=[];",
-    "for(var i=0;i<files.length;i++) jobs.push(shrink(files[i]));",
-    "Promise.all(jobs).then(function(payloads){",
-    "google.script.run.withSuccessHandler(function(){",
-    "msg.textContent='Saved. You can choose more photos for this product or another one.';",
-    "input.value='';button.disabled=false;",
-    "}).withFailureHandler(function(err){",
-    "msg.textContent=err&&err.message?err.message:'The photos could not be saved.';",
-    "button.disabled=false;",
-    "}).saveProductPhotos(document.getElementById('product').value,payloads);",
-    "}).catch(function(){msg.textContent='Those photos could not be read.';button.disabled=false;});",
-    "};",
+    "var board=null;",
+    "function esc(value){return String(value||'').replace(/[&<>\"]/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch];});}",
+    "function say(text){document.getElementById('msg').textContent=text||'';}",
+    "function selectedCategory(){return document.getElementById('category').value;}",
+    "function selectedProduct(){return document.getElementById('product').value;}",
+    "function fillCategories(){",
+    "var select=document.getElementById('category');",
+    "var current=select.value;",
+    "select.innerHTML=board.categories.map(function(category){return '<option value=\"'+esc(category.slug)+'\">'+esc(category.label)+'</option>';}).join('');",
+    "if(current) select.value=current;",
+    "}",
+    "function fillProducts(){",
+    "var select=document.getElementById('product');",
+    "var current=select.value;",
+    "var products=board.products.filter(function(product){return product.category===selectedCategory();});",
+    "select.innerHTML=products.map(function(product){return '<option value=\"'+esc(product.id)+'\">'+esc(product.id+' | '+product.name)+'</option>';}).join('');",
+    "if(current) select.value=current;",
+    "}",
+    "function draw(){",
+    "var slug=selectedCategory();",
+    "var cover=board.covers&&board.covers[slug];",
+    "var image=document.getElementById('coverImg');",
+    "var empty=document.getElementById('coverEmpty');",
+    "if(cover){image.hidden=false;image.src=cover;empty.hidden=true;}else{image.hidden=true;image.removeAttribute('src');empty.hidden=false;}",
+    "var cards=[];",
+    "board.products.forEach(function(product){",
+    "if(product.category!==slug) return;",
+    "(product.photos||[]).forEach(function(url){",
+    "cards.push('<article class=\"card\"><img src=\"'+esc(url)+'\" alt=\"\"><p>'+esc(product.name)+'</p>'",
+    "+'<button type=\"button\" class=\"ghost\" data-act=\"cover\" data-url=\"'+esc(url)+'\">Set as cover</button>'",
+    "+'<button type=\"button\" class=\"danger\" data-act=\"delete\" data-id=\"'+esc(product.id)+'\" data-url=\"'+esc(url)+'\">Delete</button></article>');",
+    "});});",
+    "document.getElementById('photos').innerHTML=cards.join('')||'<p>No photos in this category yet.</p>';",
+    "}",
+    "function refresh(message){",
+    "google.script.run.withSuccessHandler(function(data){board=data;fillCategories();fillProducts();draw();say(message||'');})",
+    ".withFailureHandler(function(err){say(err&&err.message?err.message:'The photos could not be loaded.');}).getUploadData();",
+    "}",
     "function shrink(file){return new Promise(function(resolve,reject){",
-    "var reader=new FileReader();",
-    "reader.onerror=reject;",
-    "reader.onload=function(){",
-    "var img=new Image();",
-    "img.onerror=reject;",
-    "img.onload=function(){",
-    "var max=1600,scale=Math.min(1,max/Math.max(img.width,img.height));",
+    "var reader=new FileReader(); reader.onerror=reject;",
+    "reader.onload=function(){var img=new Image(); img.onerror=reject; img.onload=function(){",
+    "var max=1000, scale=Math.min(1,max/Math.max(img.width,img.height));",
     "var canvas=document.createElement('canvas');",
-    "canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);",
+    "canvas.width=Math.max(1,Math.round(img.width*scale)); canvas.height=Math.max(1,Math.round(img.height*scale));",
     "canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);",
-    "var name=(file.name||'photo').replace(/\\.[^.]+$/,'')+'.jpg';",
-    "resolve({name:name,mime:'image/jpeg',data:canvas.toDataURL('image/jpeg',0.82).split(',')[1]});",
-    "};img.src=reader.result;};reader.readAsDataURL(file);});}",
+    "resolve({name:'photo.jpg',mime:'image/jpeg',data:canvas.toDataURL('image/jpeg',0.72).split(',')[1]});",
+    "}; img.src=reader.result;}; reader.readAsDataURL(file);});}",
+    "function uploadList(fileList){",
+    "var files=Array.prototype.slice.call(fileList||[]);",
+    "if(!files.length){say('Choose at least one photo.');return;}",
+    "if(!selectedProduct()){say('Choose a product.');return;}",
+    "var buttons=document.querySelectorAll('button');",
+    "Array.prototype.forEach.call(buttons,function(button){button.disabled=true;});",
+    "var index=0;",
+    "function next(){",
+    "if(index>=files.length){Array.prototype.forEach.call(buttons,function(button){button.disabled=false;});refresh('Saved.');return;}",
+    "say('Uploading '+(index+1)+' of '+files.length+'…');",
+    "shrink(files[index]).then(function(payload){",
+    "google.script.run.withSuccessHandler(function(){index++;next();}).withFailureHandler(function(err){",
+    "Array.prototype.forEach.call(buttons,function(button){button.disabled=false;});",
+    "say(err&&err.message?err.message:'That photo could not be saved. Try one picture.');",
+    "}).saveProductPhoto(selectedProduct(),payload);",
+    "}).catch(function(){Array.prototype.forEach.call(buttons,function(button){button.disabled=false;});say('That photo could not be read.');});",
+    "}",
+    "next();",
+    "}",
+    "document.getElementById('category').onchange=function(){fillProducts();draw();};",
+    "document.getElementById('galleryBtn').onclick=function(){document.getElementById('gallery').click();};",
+    "document.getElementById('cameraBtn').onclick=function(){document.getElementById('camera').click();};",
+    "document.getElementById('gallery').onchange=function(event){uploadList(event.target.files);event.target.value='';};",
+    "document.getElementById('camera').onchange=function(event){uploadList(event.target.files);event.target.value='';};",
+    "document.getElementById('photos').onclick=function(event){",
+    "var button=event.target.closest('button'); if(!button) return;",
+    "var url=button.getAttribute('data-url');",
+    "if(button.getAttribute('data-act')==='cover'){",
+    "button.disabled=true; say('Saving the cover…');",
+    "google.script.run.withSuccessHandler(function(){refresh('Cover saved.');}).withFailureHandler(function(err){button.disabled=false;say(err&&err.message?err.message:'The cover could not be saved.');}).setCategoryCover(selectedCategory(),url);",
+    "return;}",
+    "if(button.getAttribute('data-act')==='delete'){",
+    "if(!confirm('Remove this photo?')) return;",
+    "button.disabled=true; say('Removing…');",
+    "google.script.run.withSuccessHandler(function(){refresh('Photo removed.');}).withFailureHandler(function(err){button.disabled=false;say(err&&err.message?err.message:'The photo could not be removed.');}).deleteProductPhoto(button.getAttribute('data-id'),url);",
+    "}",
+    "};",
+    "refresh('');",
     "</script></main></body></html>"
   ].join("");
   return HtmlService.createHtmlOutput(html).setTitle("Nayra photos");
-}
-
-function saveProductPhotos(productId, files) {
-  productId = String(productId || "").trim();
-  if (!productId) throw new Error("Choose a product.");
-  if (!files || !files.length) throw new Error("Choose at least one photo.");
-  var folder = DriveApp.getRootFolder();
-  try { if (PHOTO_FOLDER_ID) folder = DriveApp.getFolderById(PHOTO_FOLDER_ID); } catch (err) { /* keep the photos in My Drive */ }
-  var urls = [];
-  for (var i = 0; i < files.length; i++) {
-    var file = files[i];
-    var blob = Utilities.newBlob(Utilities.base64Decode(file.data), file.mime || "image/jpeg", file.name || ("photo-" + (i + 1) + ".jpg"));
-    var created = folder.createFile(blob);
-    try { created.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) { /* share the file from Drive if this is blocked */ }
-    urls.push("https://lh3.googleusercontent.com/d/" + created.getId() + "=w1200");
-  }
-  appendPhotosToRow(productId, urls);
-  return urls.length;
 }
 
 function appendPhotosToRow(productId, urls) {
@@ -252,13 +414,6 @@ function doGet(e) {
   });
   var items = [];
   var warnings = [];
-  var folderPhotos = {};
-  try {
-    folderPhotos = photoFolderIndex();
-  } catch (err) {
-    warnings.push("The photo folder could not be read. Check PHOTO_FOLDER_ID.");
-  }
-
   values.forEach(function (row, index) {
     var item = {};
     var blank = true;
@@ -282,15 +437,10 @@ function doGet(e) {
       warnings.push("Row " + line + ' ("' + item.name + '") had an unknown availability value, so it was set to "ask".');
       item.availability = "ask";
     }
-    var found = folderPhotos[String(item.id || "").trim().toLowerCase()] || [];
-    if (found.length) {
-      var links = found.map(function (photo) { return photo.url; }).join("\n");
-      item.photos = item.photos ? item.photos + "\n" + links : links;
-    }
     items.push(item);
   });
 
-  return json({ items: items, warnings: warnings });
+  return json({ items: items, warnings: warnings, covers: readCovers() });
 }
 
 function json(payload) {

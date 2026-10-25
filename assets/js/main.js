@@ -150,6 +150,7 @@ function initHome() {
   setHref("dirLink", STORE.mapsUrl);
   setHref("bandWa", waLink("Hi Nayra Beauty! I'd love to know what's new in store."));
   renderCategoryTiles("catTiles");
+  loadCatalogue().then(() => renderCategoryTiles("catTiles"));
   renderFeatured("newArrivals", { tag: "new", limit: 4 });
   renderFeatured("offers", { tag: "offer", limit: 4 });
 }
@@ -223,9 +224,24 @@ function applyCategoryHeading() {
   }
 }
 
+function showCategoryCover() {
+  const img = document.getElementById("catCover");
+  if (!img) return;
+  const category = CATEGORIES.find((item) => item.slug === new URLSearchParams(location.search).get("cat"));
+  const src = category ? categoryImageList(category)[0] : "";
+  if (!src) {
+    img.hidden = true;
+    return;
+  }
+  img.hidden = false;
+  img.src = src;
+  img.alt = category.label;
+}
+
 function initCategory() {
   setHref("noteWa", waLink("Hi Nayra Beauty! I'm looking for something that might not be on the site — can you check for me?"));
   applyCategoryHeading();
+  loadCatalogue().then(showCategoryCover);
   initCatalogueGrid({
     gridId: "productGrid",
     filterBarId: "filterBar",
