@@ -53,13 +53,30 @@ function splitImageLinks(value) {
   return chunks.map((part) => part.trim()).filter((part) => /^https?:\/\//i.test(part));
 }
 
+function driveFileId(url) {
+  const text = String(url || "");
+  const fromPath = text.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (fromPath) return fromPath[1];
+  const fromQuery = text.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  return fromQuery ? fromQuery[1] : "";
+}
+
+/** A Drive share link is not an image address. Turn it into one the card can show. */
+function directImageUrl(url) {
+  const text = String(url || "").trim();
+  if (!/^https?:\/\//i.test(text)) return "";
+  if (!/drive\.google\.com|docs\.google\.com\/uc/i.test(text)) return text;
+  const id = driveFileId(text);
+  return id ? `https://lh3.googleusercontent.com/d/${id}=w1200` : "";
+}
+
 function productImageList(product) {
   const urls = [];
   if (product.photos) urls.push(...splitImageLinks(product.photos));
   ["photo", "photo1", "photo2", "photo3", "photo4", "photo5"].forEach((key) => {
     if (product[key]) urls.push(...splitImageLinks(product[key]));
   });
-  return [...new Set(urls)];
+  return [...new Set(urls.map(directImageUrl).filter(Boolean))];
 }
 
 function categoryImageList(category) {
@@ -224,23 +241,37 @@ async function loadCatalogueOnce() {
     if (cached) return { items: cached.map(normalizeItem), status: "cached" };
   }
 
-  // The published CSV is the photo source. The Apps Script feed is only a backup,
-  // because a response without the photos column would hide the sheet links.
-  const sources = [
-    [STORE.catalogueSheetCsvUrl, "csv"],
-    [STORE.catalogueJsonUrl, "json"],
-  ];
-  for (const [url, kind] of sources) {
-    if (!url) continue;
-    try {
-      const rows = await fetchCatalogueRows(url, kind);
-      if (rows.length) {
-        writeCatalogueCache(rows);
-        return { items: rows, status: "live" };
-      }
-    } catch (error) {
-      console.warn(`Could not load catalogue from ${kind}:`, error);
-    }
+  const [csvRows, jsonRows] = await Promise.all([
+    STORE.catalogueSheetCsvUrl
+      ? fetchCatalogueRows(STORE.catalogueSheetCsvUrl, "csv").catch((error) => {
+          console.warn("Could not load catalogue from csv:", error);
+          return [];
+        })
+      : Promise.resolve([]),
+    STORE.catalogueJsonUrl
+      ? fetchCatalogueRows(STORE.catalogueJsonUrl, "json").catch((error) => {
+          console.warn("Could not load catalogue from json:", error);
+          return [];
+        })
+      : Promise.resolve([]),
+  ]);
+  const rows = csvRows.length ? mergeCataloguePhotos(csvRows, jsonRows) : jsonRows;
+  if (rows.length) {
+    writeCatalogueCache(rows);
+    return { items: rows, status: "live" };
   }
   return { items: [], status: "error" };
+}
+
+/** Keep the sheet rows, and add photos the Apps Script found in the Drive folder. */
+function mergeCataloguePhotos(rows, extras) {
+  if (!extras || !extras.length) return rows;
+  const byId = new Map(extras.filter((row) => row.id).map((row) => [String(row.id).trim(), row]));
+  return rows.map((row) => {
+    const extra = byId.get(String(row.id || "").trim());
+    if (!extra || !extra.photos) return row;
+    if (!row.photos) return { ...row, photos: extra.photos };
+    if (row.photos.includes(extra.photos)) return row;
+    return { ...row, photos: `${row.photos}\n${extra.photos}` };
+  });
 }

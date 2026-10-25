@@ -35,7 +35,7 @@ const STORE = {
     { label: "Custom sets", text: "Bangle sets resized or made to a custom colour combination cannot be exchanged." },
   ],
   /* Optional backup. The published CSV below is what the site reads first. */
-  catalogueJsonUrl: "https://script.google.com/macros/s/AKfycbw8Ag3BoGRoD5dRyxBLJyT5YOKG8Ewb9rbFqGVddx5xBI29_39R9SV00AGMRfjey4Un/exec",
+  catalogueJsonUrl: "https://script.google.com/macros/s/AKfycbxOFKBbJNClTC_VY0NcvUgtEV4RITSvHIcbBI-57KEIlXEh6iq3ehe_PftUoL_W2HQIiQ/exec",
   /* Live sheet export. The old "publish to the web" link was keeping an older copy of the photos. */
   catalogueSheetCsvUrl: "https://docs.google.com/spreadsheets/d/1k0NqmwBr2Q-lW2UANtf0J51CQFW3ZBYmXwSx1k_NY9c/gviz/tq?tqx=out:csv&gid=1027931925",
   catalogueCacheMinutes: 5,

@@ -56,15 +56,15 @@ ask
 soldout</div>
       </article>
       <article class="contact-card">
-        <p class="step-num">Step 2 · Photos</p>
-        <h2>Paste real image links</h2>
-        <p>The site no longer looks for files named <code>B001-1.jpg</code>. Put direct <code>https://</code> links in the photos cell, one link per line. A free Cloudinary or ImageKit account is the stable place to upload from your phone. Imgur links expire, so avoid those.</p>
-        <p>Only the links you paste are requested. If a product has no link yet, the card shows a simple icon.</p>
+        <p class="step-num">Step 2 · Photos from your phone</p>
+        <h2>Pick the product, then choose the photos</h2>
+        <p>You do not need to rename files. Deploy <code>apps-script/Code.gs</code> as a web app, executed as you, with access set to Anyone. Then choose <code>setupPhotoForm</code> and press Run. Open the link it shows on your phone. Pick the product and choose the pictures from your gallery. The file names can stay as the phone saved them.</p>
+        <p>A new product appears in that list after you add its row to the sheet and refresh the phone page. A picture inserted into the sheet cell still does not show.</p>
       </article>
       <article class="contact-card">
-        <p class="step-num">Step 3 · Optional JSON feed</p>
+        <p class="step-num">Step 3 · Photo folder</p>
         <h2>Deploy the Apps Script</h2>
-        <p>The CSV link in <code>config.js</code> already feeds the site. For checks that skip a bad category before it reaches the shop, deploy <code>apps-script/Code.gs</code>:</p>
+        <p>The sheet still supplies the product names. The script is what attaches the Drive folder photos. Deploy <code>apps-script/Code.gs</code>:</p>
         <ol>
           <li>Open the catalogue Sheet → Extensions → Apps Script.</li>
           <li>Paste <code>Code.gs</code>, then Deploy → New deployment → Web app.</li>
