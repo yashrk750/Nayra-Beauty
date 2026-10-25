@@ -76,7 +76,10 @@ function productImageList(product) {
   ["photo", "photo1", "photo2", "photo3", "photo4", "photo5"].forEach((key) => {
     if (product[key]) urls.push(...splitImageLinks(product[key]));
   });
-  return [...new Set(urls.map(directImageUrl).filter(Boolean))];
+  const unique = [...new Set(urls.map(directImageUrl).filter(Boolean))];
+  const fromPhone = unique.filter((url) => /googleusercontent\.com|drive\.google\.com/i.test(url));
+  const earlier = unique.filter((url) => !fromPhone.includes(url));
+  return [...fromPhone, ...earlier];
 }
 
 function categoryImageList(category) {
@@ -163,7 +166,7 @@ function rowsLookValid(rows) {
   return rows.some((row) => row.name && (row.category || row.id));
 }
 
-const CACHE_KEY = "nayra_catalogue_cache_v4";
+const CACHE_KEY = "nayra_catalogue_cache_v5";
 
 function catalogueSourceId() {
   return `${STORE.catalogueJsonUrl || ""}|${STORE.catalogueSheetCsvUrl || ""}`;

@@ -234,7 +234,7 @@ function appendPhotosToRow(productId, urls) {
     var existing = String(values[r][photoCol] || "").trim();
     var add = urls.filter(function (url) { return existing.indexOf(url) === -1; });
     if (!add.length) return;
-    sheet.getRange(r + 1, photoCol + 1).setValue(existing ? existing + "\n" + add.join("\n") : add.join("\n"));
+    sheet.getRange(r + 1, photoCol + 1).setValue(existing ? add.join("\n") + "\n" + existing : add.join("\n"));
     return;
   }
 }
