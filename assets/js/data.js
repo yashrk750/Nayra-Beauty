@@ -146,7 +146,7 @@ function rowsLookValid(rows) {
   return rows.some((row) => row.name && (row.category || row.id));
 }
 
-const CACHE_KEY = "nayra_catalogue_cache_v3";
+const CACHE_KEY = "nayra_catalogue_cache_v4";
 
 function catalogueSourceId() {
   return `${STORE.catalogueJsonUrl || ""}|${STORE.catalogueSheetCsvUrl || ""}`;
@@ -177,7 +177,7 @@ function writeCatalogueCache(rows) {
 }
 
 async function fetchCatalogueText(url) {
-  const res = await fetch(url, { cache: "default" });
+  const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error(`Catalogue request failed (${res.status})`);
   return res.text();
 }
@@ -224,9 +224,11 @@ async function loadCatalogueOnce() {
     if (cached) return { items: cached.map(normalizeItem), status: "cached" };
   }
 
+  // The published CSV is the photo source. The Apps Script feed is only a backup,
+  // because a response without the photos column would hide the sheet links.
   const sources = [
-    [STORE.catalogueJsonUrl, "json"],
     [STORE.catalogueSheetCsvUrl, "csv"],
+    [STORE.catalogueJsonUrl, "json"],
   ];
   for (const [url, kind] of sources) {
     if (!url) continue;
