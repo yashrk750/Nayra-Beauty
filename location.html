@@ -25,30 +25,40 @@
 <header class="site-header" id="site-header"></header>
 <main id="main">
   <section class="page-hero">
-    <div class="container">
-      <p class="breadcrumb"><a href="index.html">Home</a> / Visit Us</p>
-      <h1>Visit Nayra Beauty</h1>
-      <p>Shop no. 14, Vaikunth CHS, Sector-19, Kamothe, Navi Mumbai.</p>
+    <div class="container page-intro">
+      <div>
+        <p class="breadcrumb"><a href="index.html">Home</a> / Visit Us</p>
+        <p class="eyebrow">Find the shop</p>
+        <h1>Visit Nayra Beauty</h1>
+        <p>Shop no. 14, Vaikunth CHS, Sector-19, Kamothe, Navi Mumbai. Colour and finish are easier to judge at the counter than on a screen.</p>
+      </div>
+      <aside class="glance">
+        <p class="eyebrow">Hours</p>
+        <h2>Open every day</h2>
+        <p class="glance-figure">9:30–11</p>
+        <p>Morning to late evening, Monday through Sunday. Festival weeks can shift a little — message us first.</p>
+      </aside>
     </div>
   </section>
   <section class="section">
-    <div class="container contact-grid">
-      <div>
+    <div class="container location-layout">
+      <div class="stack">
         <div class="contact-card">
-          <h2>Address</h2>
+          <p class="eyebrow">Address</p>
+          <h2>Where to find us</h2>
           <ul class="contact-list">
             <li><span class="k">Shop</span><span id="locAddress"></span></li>
             <li><span class="k">Area</span><span id="locCity"></span></li>
           </ul>
           <div class="hero-actions">
-            <a class="btn btn-primary btn-sm" id="dirBtn" target="_blank" rel="noopener">Get directions</a>
-            <a class="btn btn-outline btn-sm" id="callBtn">Call the store</a>
+            <a class="btn btn-primary" id="dirBtn" target="_blank" rel="noopener">Get directions</a>
+            <a class="btn btn-outline" id="callBtn">Call the store</a>
           </div>
         </div>
-        <div class="contact-card" style="margin-top:20px">
-          <h2>Opening hours</h2>
+        <div class="contact-card">
+          <p class="eyebrow">Opening hours</p>
+          <h2>When we're open</h2>
           <ul class="hours-list on-light" id="hoursList"></ul>
-          <p class="product-note">Hours may shift slightly around festivals — a quick WhatsApp before a special trip is always a good idea.</p>
         </div>
       </div>
       <div class="map-embed">
@@ -58,9 +68,12 @@
   </section>
   <section class="section">
     <div class="container">
-      <div class="note-box">
-        Planning to pick up something specific? Message us on WhatsApp before you set out and we'll have it ready at the counter.
-        <a class="btn btn-whatsapp btn-sm" id="reserveWa" target="_blank" rel="noopener">Reserve an item</a>
+      <div class="cta-band">
+        <div>
+          <h2>Have it waiting at the counter</h2>
+          <p>Message us before you set out and we'll set a specific piece aside for same-day pickup.</p>
+        </div>
+        <a class="btn btn-whatsapp" id="reserveWa" target="_blank" rel="noopener">Reserve an item</a>
       </div>
     </div>
   </section>

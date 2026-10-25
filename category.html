@@ -25,31 +25,44 @@
 <header class="site-header" id="site-header"></header>
 <main id="main">
   <section class="page-hero">
-    <div class="container">
-      <p class="breadcrumb"><a href="index.html">Home</a> / Categories</p>
-      <h1 id="catHeading">All products</h1>
-      <p id="catBlurb">Every counter in the shop, in one catalogue. Availability is a general label, not an exact count — message us on WhatsApp to confirm before you make a special trip.</p>
+    <div class="container page-intro">
+      <div>
+        <p class="breadcrumb"><a href="index.html">Home</a> / Categories</p>
+        <p class="eyebrow">Catalogue</p>
+        <h1 id="catHeading">All products</h1>
+        <p id="catBlurb">Every counter in the shop, in one catalogue. Availability is a general label, not an exact count — message us on WhatsApp to confirm before you make a special trip.</p>
+      </div>
+      <aside class="glance">
+        <p class="eyebrow">Before a special trip</p>
+        <h2>Confirm on WhatsApp</h2>
+        <p>The labels are a guide. A short message tells you what is actually on the shelf today.</p>
+      </aside>
     </div>
   </section>
   <section class="section">
     <div class="container">
-      <div class="filters" id="filterBar" role="group" aria-label="Categories"></div>
-      <p class="tag-banner" id="tagBanner" hidden></p>
-      <div class="search-row">
-        <div class="search-field">
-          <label for="searchInput">Search the catalogue</label>
-          <input type="search" id="searchInput" placeholder="Try bangle, clutch, or kajal">
+      <div class="catalogue-bar">
+        <div class="filters" id="filterBar" role="group" aria-label="Categories"></div>
+        <p class="tag-banner" id="tagBanner" hidden></p>
+        <div class="search-row">
+          <div class="search-field">
+            <label for="searchInput">Search the catalogue</label>
+            <input type="search" id="searchInput" placeholder="Try bangle, clutch, or kajal">
+          </div>
+          <p class="result-count" id="resultCount" aria-live="polite"></p>
         </div>
-        <p class="result-count" id="resultCount" aria-live="polite"></p>
       </div>
       <div class="product-grid" id="productGrid"><div class="status-card"><p>Loading the catalogue…</p></div></div>
     </div>
   </section>
   <section class="section">
     <div class="container">
-      <div class="note-box">
-        Don't see what you're picturing? Colours, sets and quantities change often — send us a photo or description on WhatsApp and we'll check the shelf for you.
-        <a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" id="noteWa">Ask on WhatsApp</a>
+      <div class="cta-band">
+        <div>
+          <h2>Don't see what you're picturing?</h2>
+          <p>Colours, sets and quantities change often. Send a photo or a description and we'll check the shelf.</p>
+        </div>
+        <a class="btn btn-whatsapp" target="_blank" rel="noopener" id="noteWa">Ask on WhatsApp</a>
       </div>
     </div>
   </section>

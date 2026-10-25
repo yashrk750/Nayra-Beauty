@@ -188,6 +188,7 @@ function initLocation() {
 }
 
 function initDelivery() {
+  setText("exchangeDays", String(STORE.exchangeDays));
   setText(
     "exchangeCopy",
     `Unworn items with the tag intact can usually be exchanged within ${STORE.exchangeDays} days of purchase, at the counter. Bring the item and your receipt.`

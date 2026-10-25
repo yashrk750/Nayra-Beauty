@@ -66,5 +66,6 @@ function waLinkForReserve(product, photoUrl) {
 
 function mapsEmbedSrc() {
   if (STORE.mapsEmbedUrl) return STORE.mapsEmbedUrl;
-  return `https://www.google.com/maps?q=${encodeURIComponent(STORE.address + ", " + STORE.city)}&output=embed`;
+  const query = typeof fullAddress === "function" ? fullAddress() : `${STORE.address}, ${STORE.city}`;
+  return `https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed`;
 }
