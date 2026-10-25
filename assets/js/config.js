@@ -35,7 +35,7 @@ const STORE = {
     { label: "Custom sets", text: "Bangle sets resized or made to a custom colour combination cannot be exchanged." },
   ],
   /* Optional. After you deploy apps-script/Code.gs, paste the web app URL here. It is used before the CSV link. */
-  catalogueJsonUrl: "",
+  catalogueJsonUrl: "https://script.google.com/macros/s/AKfycbw8Ag3BoGRoD5dRyxBLJyT5YOKG8Ewb9rbFqGVddx5xBI29_39R9SV00AGMRfjey4Un/exec",
   catalogueSheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ0IlGifk94OidOkB6CwDXt5rjCGu3ODoDkkmT51OLCIv0HfKknQmsLT4BVxDMWlYOO05dwV1woAM9k/pub?output=csv",
   catalogueCacheMinutes: 5,
 };
