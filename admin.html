@@ -3,157 +3,93 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Catalogue Editor — Nayra Beauty (Owner Only)</title>
+<meta name="theme-color" content="#10233F">
+<title>Catalogue guide — Nayra Beauty</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="assets/img/logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body data-page="">
-
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header" id="site-header"></header>
-
-<main>
+<main id="main" class="guide">
   <section class="page-hero">
     <div class="container">
-      <p class="breadcrumb"><a href="index.html">Home</a> / Catalogue Editor</p>
-      <h1>Edit the catalogue</h1>
-      <p>This page is for the shop owner. It is not linked from the main navigation. Two ways to keep the catalogue current — pick the one that suits how often things change.</p>
+      <p class="breadcrumb"><a href="index.html">Home</a> / Catalogue guide</p>
+      <h1>How to keep the catalogue current</h1>
+      <p>This page is for the shop owner. It is not linked from the menu. The Google Sheet is the only catalogue. Edits in a browser are no longer saved, so a change on your phone shows up for every visitor.</p>
     </div>
   </section>
-
-  <section class="section" style="padding-top:12px">
+  <section class="section">
+    <div class="container guide-grid">
+      <article class="contact-card">
+        <p class="step-num">Step 1 · Sheet columns</p>
+        <h2>Use one spreadsheet</h2>
+        <p>Keep these headers in the first row: <code>id, name, category, availability, tags, photos, note</code>. Extra photo columns <code>photo1</code> through <code>photo5</code> also work.</p>
+        <p>In Google Sheets, select the category column → Data → Data validation → Dropdown, and enter only these values:</p>
+        <div class="code-box">purses-bags
+bangles
+imitation-jewellery
+cosmetics
+hair-accessories
+gift-items
+seasonal</div>
+        <p>Do the same for availability:</p>
+        <div class="code-box">available
+limited
+ask
+soldout</div>
+      </article>
+      <article class="contact-card">
+        <p class="step-num">Step 2 · Photos</p>
+        <h2>Paste real image links</h2>
+        <p>The site no longer looks for files named <code>B001-1.jpg</code>. Put direct <code>https://</code> links in the photos cell, one link per line. A free Cloudinary or ImageKit account is the stable place to upload from your phone. Imgur links expire, so avoid those.</p>
+        <p>Only the links you paste are requested. If a product has no link yet, the card shows a simple icon.</p>
+      </article>
+      <article class="contact-card">
+        <p class="step-num">Step 3 · Optional JSON feed</p>
+        <h2>Deploy the Apps Script</h2>
+        <p>The CSV link in <code>config.js</code> already feeds the site. For checks that skip a bad category before it reaches the shop, deploy <code>apps-script/Code.gs</code>:</p>
+        <ol>
+          <li>Open the catalogue Sheet → Extensions → Apps Script.</li>
+          <li>Paste <code>Code.gs</code>, then Deploy → New deployment → Web app.</li>
+          <li>Execute as you. Access: Anyone.</li>
+          <li>Paste the web app URL into <code>catalogueJsonUrl</code> in <code>assets/js/config.js</code>.</li>
+        </ol>
+      </article>
+      <article class="contact-card">
+        <p class="step-num">Step 4 · Shop details still in code</p>
+        <h2>A few fields only you can fill</h2>
+        <ul>
+          <li>Add the logo file at <code>assets/img/logo.jpg</code>, then upload the site again. Until then, the header shows an N.</li>
+          <li>In Google Maps, open the shop → Share → Embed a map, and paste the iframe src into <code>mapsEmbedUrl</code>.</li>
+          <li>Replace <code>mapsUrl</code> with the normal directions link from that same Share box.</li>
+          <li>When the site has a public address, set <code>publicSiteUrl</code> and <code>shareImageUrl</code> (a full https photo) and add matching Open Graph image tags if you want WhatsApp previews to show a picture.</li>
+        </ul>
+        <div class="code-box">catalogueJsonUrl
+mapsEmbedUrl
+mapsUrl
+publicSiteUrl
+shareImageUrl</div>
+      </article>
+    </div>
+  </section>
+  <section class="section">
     <div class="container">
-      <div class="contact-grid">
-        <div class="contact-card">
-          <h3>Option A — Google Sheet (recommended)</h3>
-          <p class="product-note">Best if products change weekly. Edit a spreadsheet — the website updates automatically, nothing to republish.</p>
-          <ol style="padding-left:18px; font-size:.92rem; line-height:1.7;">
-            <li>Make a Google Sheet with columns: <code>id, name, category, availability, tags, photos, note</code></li>
-            <li><code>category</code> must match one of: purses-bags, bangles, imitation-jewellery, cosmetics, hair-accessories, gift-items, seasonal</li>
-            <li><code>availability</code> must be one of: available, limited, ask, soldout</li>
-            <li><code>photos</code> is optional — paste one or more direct image links, separated by commas, and they replace any local file. Leave it blank to use local photos instead (see below).</li>
-            <li>File → Share → Publish to web → choose the sheet → CSV → copy the link</li>
-            <li>Paste that link into <code>catalogueSheetCsvUrl</code> in <code>assets/js/config.js</code></li>
-          </ol>
-          <div class="code-box">STORE.catalogueSheetCsvUrl = "https://docs.google.com/…/pub?output=csv";</div>
-        </div>
-
-        <div class="contact-card">
-          <h3>Adding real photos (multiple per item)</h3>
-          <p class="product-note">Every product and category can show several photos — visitors see them cycle on hover, and can click to scroll through all of them. Two ways to add them:</p>
-          <ol style="padding-left:18px; font-size:.92rem; line-height:1.7;">
-            <li><strong>Via the sheet (no re-upload ever):</strong> upload each photo to Imgur.com (no account needed), copy each direct image link, and paste them into that item's <code>photos</code> column separated by commas</li>
-            <li><strong>Via local files:</strong> name them <code>&lt;id&gt;-1.jpg</code>, <code>&lt;id&gt;-2.jpg</code>, <code>&lt;id&gt;-3.jpg</code> (up to 5) in <code>assets/img/&lt;category-slug&gt;/</code> — for a category tile, use <code>cover-1.jpg</code>, <code>cover-2.jpg</code>, etc. instead. Then re-upload to Netlify.</li>
-            <li>Only have one photo? Just add <code>-1</code> — e.g. <code>B001-1.jpg</code> — no need for more</li>
-            <li>No photo yet either way? The site shows a simple placeholder icon instead — nothing breaks</li>
-          </ol>
-          <div class="code-box">Sheet: photos column → https://i.imgur.com/abc123.jpg, https://i.imgur.com/def456.jpg
-Local: assets/img/bangles/B001-1.jpg
-       assets/img/bangles/B001-2.jpg</div>
-        </div>
-
-        <div class="contact-card">
-          <h3>Option B — Edit directly on this page</h3>
-          <p class="product-note">Good for quick local testing. Changes save to this browser only (localStorage) — for the live store, Option A is more reliable since it works from any device.</p>
-          <div class="admin-toolbar">
-            <button class="btn btn-primary btn-sm" id="addRow">Add product</button>
-            <button class="btn btn-outline btn-sm" id="saveAll">Save changes</button>
-            <button class="btn btn-ghost btn-sm" id="resetAll">Reset to sample data</button>
-            <span class="chip" id="saveStatus" style="border-color:transparent;background:var(--blush);color:var(--rani-dark);"></span>
-          </div>
-        </div>
+      <div class="note-box">
+        The live catalogue is remembered in this browser for five minutes. Add <code>?fresh=1</code> to any page while you are checking a sheet edit. Add <code>?demo=1</code> only when you want the built-in sample products. If the sheet cannot be loaded, visitors see a short note and a WhatsApp button — never the sample products.
+        <a class="btn btn-outline btn-sm" href="category.html?fresh=1">Open the live catalogue</a>
       </div>
-    </div>
-  </section>
-
-  <section class="section" style="padding-top:0">
-    <div class="container">
-      <div style="overflow-x:auto;">
-        <table class="admin-table" id="editTable">
-          <thead>
-            <tr>
-              <th>ID</th><th>Name</th><th>Category</th><th>Availability</th><th>Tags</th><th>Photo URLs (comma separated)</th><th>Note</th><th></th>
-            </tr>
-          </thead>
-          <tbody id="editRows"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" style="padding-top:0">
-    <div class="container">
-      <div class="note-box">Live preview of how this catalogue looks to customers is on <a href="category.html">the category page</a> — reload it after saving to see your changes.</div>
     </div>
   </section>
 </main>
-
 <footer class="site-footer" id="site-footer"></footer>
-
 <script src="assets/js/config.js"></script>
 <script src="assets/js/data.js"></script>
+<script src="assets/js/catalogue.js"></script>
 <script src="assets/js/main.js"></script>
-<script>
-  let rows = [];
-
-  function fieldHtml(row, idx) {
-    const availOpts = Object.keys(AVAILABILITY).map((k) => `<option value="${k}" ${row.availability === k ? "selected" : ""}>${AVAILABILITY[k].label}</option>`).join("");
-    const catOpts = CATEGORIES.map((c) => `<option value="${c.slug}" ${row.category === c.slug ? "selected" : ""}>${c.label}</option>`).join("");
-    return `
-      <tr data-idx="${idx}">
-        <td><input data-f="id" value="${row.id || ""}"></td>
-        <td><input data-f="name" value="${row.name || ""}"></td>
-        <td><select data-f="category">${catOpts}</select></td>
-        <td><select data-f="availability">${availOpts}</select></td>
-        <td><input data-f="tags" value="${row.tags || ""}" placeholder="new,offer,seasonal"></td>
-        <td><input data-f="photos" value="${row.photos || ""}" placeholder="https://img1.jpg, https://img2.jpg"></td>
-        <td><input data-f="note" value="${row.note || ""}"></td>
-        <td><button class="btn btn-outline btn-sm" data-del="${idx}">Remove</button></td>
-      </tr>`;
-  }
-
-  function draw() {
-    document.getElementById("editRows").innerHTML = rows.map(fieldHtml).join("");
-  }
-
-  function syncFromInputs() {
-    document.querySelectorAll("#editRows tr").forEach((tr) => {
-      const idx = Number(tr.dataset.idx);
-      tr.querySelectorAll("[data-f]").forEach((input) => {
-        rows[idx][input.dataset.f] = input.value;
-      });
-    });
-  }
-
-  document.getElementById("editRows").addEventListener("click", (e) => {
-    const delIdx = e.target.dataset.del;
-    if (delIdx !== undefined) {
-      syncFromInputs();
-      rows.splice(Number(delIdx), 1);
-      draw();
-    }
-  });
-
-  document.getElementById("addRow").addEventListener("click", () => {
-    syncFromInputs();
-    rows.push({ id: `NEW${rows.length + 1}`, name: "New product", category: CATEGORIES[0].slug, availability: "ask", tags: "", photos: "", note: "" });
-    draw();
-  });
-
-  document.getElementById("saveAll").addEventListener("click", () => {
-    syncFromInputs();
-    saveLocalCatalogue(rows);
-    const s = document.getElementById("saveStatus");
-    s.textContent = "Saved to this browser ✓";
-    setTimeout(() => (s.textContent = ""), 2500);
-  });
-
-  document.getElementById("resetAll").addEventListener("click", () => {
-    resetLocalCatalogue();
-    loadCatalogue().then((data) => { rows = JSON.parse(JSON.stringify(data)); draw(); });
-  });
-
-  loadCatalogue().then((data) => { rows = JSON.parse(JSON.stringify(data)); draw(); });
-</script>
 </body>
 </html>

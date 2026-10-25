@@ -1,341 +1,430 @@
 /* ============================================================
-   NAYRA BEAUTY — catalogue widget (v3: photo galleries + lightbox)
-   Renders category tiles, featured strips, and the filterable
-   product grid used on category.html. Reads from loadCatalogue()
-   in data.js, which resolves Google Sheet -> local edits -> demo.
-
-   Each product/category can show MULTIPLE photos:
-   - Hovering a card cycles through its photos automatically.
-   - Clicking a product photo opens a full-size lightbox where the
-     visitor can scroll through every photo and tap "Ask on WhatsApp"
-     — which includes a link to the exact photo they're looking at.
+   NAYRA BEAUTY — catalogue cards, filters, and photo viewer
+   Photos scroll sideways. Ask and Reserve message WhatsApp
+   with the photo currently in view. Tapping the photo opens
+   a dialog for a closer look.
    ============================================================ */
 
 function icon(kind, color) {
-  const c = color || "#FFFFFF";
+  const paint = color || "#FFFFFF";
   if (kind === "ring") {
-    return `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="15" fill="none" stroke="${c}" stroke-width="4"/></svg>`;
+    return `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="15" fill="none" stroke="${paint}" stroke-width="4"/></svg>`;
   }
   if (kind === "bag") {
-    return `<svg viewBox="0 0 44 44"><path d="M10 16h24l-2 22H12L10 16Z" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/><path d="M16 16v-3a6 6 0 0 1 12 0v3" fill="none" stroke="${c}" stroke-width="3"/></svg>`;
+    return `<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M10 16h24l-2 22H12L10 16Z" fill="none" stroke="${paint}" stroke-width="3" stroke-linejoin="round"/><path d="M16 16v-3a6 6 0 0 1 12 0v3" fill="none" stroke="${paint}" stroke-width="3"/></svg>`;
   }
-  return `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="8" fill="${c}"/></svg>`;
+  return `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="8" fill="${paint}"/></svg>`;
 }
 
-/* ---------------------------------------------------------------
-   Gallery: a stack of candidate photos inside one card. Any photo
-   that fails to load is simply removed, so only real photos remain.
-   --------------------------------------------------------------- */
-const GalleryState = new Map(); // galleryId -> { imgs: [HTMLImageElement], index, timer }
-
-function galleryHtml(galleryId, candidates, iconKind, alt) {
-  const fallback = `<span class="fallback">${icon(iconKind, "rgba(255,255,255,0.55)")}</span>`;
-  const slides = candidates
-    .map(
-      (src, i) =>
-        `<img class="gallery-slide" data-slide="${i}" src="${src}" alt="${alt}" loading="lazy" onload="galSlideLoaded(this)" onerror="this.remove()">`
-    )
-    .join("");
-  return `<div class="gallery" data-gallery-id="${galleryId}">${fallback}${slides}<div class="gallery-dots"></div></div>`;
+function chevron(direction) {
+  const path = direction === "next" ? "m9 18 6-6-6-6" : "m15 18-6-6 6-6";
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
-/* Phones/tablets have no hover, so galleries there auto-play once loaded
-   instead of waiting for a mouseover that will never come. */
-const isTouchDevice = window.matchMedia("(hover: none)").matches;
+function scrollBehavior() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
 
-function galSlideLoaded(imgEl) {
-  const galEl = imgEl.closest(".gallery");
-  if (!galEl) return;
-  const id = galEl.dataset.galleryId;
-  let st = GalleryState.get(id);
-  if (!st) { st = { imgs: [], index: 0, timer: null }; GalleryState.set(id, st); }
-  if (!st.imgs.includes(imgEl)) st.imgs.push(imgEl);
-  st.imgs.sort((a, b) => Number(a.dataset.slide) - Number(b.dataset.slide));
-  if (st.imgs.length === 1) imgEl.classList.add("is-active");
-  renderGalleryDots(id);
-  if (isTouchDevice && st.imgs.length > 1 && !st.timer) {
-    startGalleryHover(id);
+function productRecord(product) {
+  return encodeURIComponent(JSON.stringify({
+    id: product.id || "",
+    name: product.name || "",
+    category: product.category || "",
+    availability: product.availability || "ask",
+  }));
+}
+
+function readProduct(node) {
+  const card = node.closest("[data-product]");
+  if (!card) return null;
+  try { return JSON.parse(decodeURIComponent(card.dataset.product)); } catch (e) { return null; }
+}
+
+function statusCard(kind) {
+  if (kind === "loading") {
+    return `<div class="status-card"><p>Loading the catalogue…</p></div>`;
   }
-}
-
-function renderGalleryDots(id) {
-  const st = GalleryState.get(id);
-  const dotsEl = document.querySelector(`.gallery[data-gallery-id="${CSS.escape(id)}"] .gallery-dots`);
-  if (!dotsEl || !st) return;
-  dotsEl.innerHTML = st.imgs.length > 1
-    ? st.imgs.map((_, i) => `<span class="dot ${i === st.index ? "is-active" : ""}"></span>`).join("")
-    : "";
-}
-
-function showGallerySlide(id, index) {
-  const st = GalleryState.get(id);
-  if (!st || !st.imgs.length) return;
-  const next = ((index % st.imgs.length) + st.imgs.length) % st.imgs.length;
-  st.imgs.forEach((img, i) => img.classList.toggle("is-active", i === next));
-  st.index = next;
-  renderGalleryDots(id);
-}
-
-function startGalleryHover(id) {
-  const st = GalleryState.get(id);
-  if (!st || st.imgs.length <= 1) return;
-  stopGalleryHover(id);
-  st.timer = setInterval(() => showGallerySlide(id, st.index + 1), 900);
-}
-function stopGalleryHover(id) {
-  const st = GalleryState.get(id);
-  if (st && st.timer) { clearInterval(st.timer); st.timer = null; }
-}
-
-document.addEventListener("mouseover", (e) => {
-  const gal = e.target.closest(".gallery");
-  if (gal && gal.dataset.hovering !== "1") {
-    gal.dataset.hovering = "1";
-    startGalleryHover(gal.dataset.galleryId);
-  }
-});
-document.addEventListener("mouseout", (e) => {
-  if (isTouchDevice) return; // keep auto-play running on phones/tablets
-  const gal = e.target.closest(".gallery");
-  if (gal && (!e.relatedTarget || !gal.contains(e.relatedTarget))) {
-    delete gal.dataset.hovering;
-    stopGalleryHover(gal.dataset.galleryId);
-    showGallerySlide(gal.dataset.galleryId, 0);
-  }
-});
-
-/* ---------------------------------------------------------------
-   Lightbox: full-size photo scroller + "Ask on WhatsApp" with photo
-   --------------------------------------------------------------- */
-let lightboxState = { images: [], index: 0, product: null };
-
-function ensureLightbox() {
-  if (document.getElementById("lightbox")) return;
-  const div = document.createElement("div");
-  div.id = "lightbox";
-  div.className = "lightbox-overlay";
-  div.innerHTML = `
-    <div class="lightbox-content">
-      <button type="button" class="lightbox-close" aria-label="Close">&times;</button>
-      <button type="button" class="lightbox-nav lightbox-prev" aria-label="Previous photo">&larr;</button>
-      <img class="lightbox-img" id="lightboxImg" alt="">
-      <button type="button" class="lightbox-nav lightbox-next" aria-label="Next photo">&rarr;</button>
-      <div class="lightbox-footer">
-        <div class="lightbox-heading">
-          <h3 id="lightboxTitle"></h3>
-          <span class="badge" id="lightboxBadge"></span>
-        </div>
-        <p class="lightbox-hint">Scroll to the exact photo, then choose an action</p>
-        <div class="lightbox-dots" id="lightboxDots"></div>
-        <div class="lightbox-actions">
-          <a class="btn btn-whatsapp btn-sm" id="lightboxWa" target="_blank" rel="noopener">Ask on WhatsApp</a>
-          <a class="btn btn-outline btn-sm" id="lightboxReserve" target="_blank" rel="noopener">Reserve</a>
-        </div>
-      </div>
+  if (kind === "error") {
+    return `<div class="status-card">
+      <h3>The catalogue is updating</h3>
+      <p>We couldn't load the latest products just now. Message us and we'll tell you what's on the shelf.</p>
+      <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${escapeHtml(waLink("Hi Nayra Beauty! Could you tell me what's in stock?"))}">Ask on WhatsApp</a>
     </div>`;
-  document.body.appendChild(div);
-  div.querySelector(".lightbox-close").addEventListener("click", closeLightbox);
-  div.querySelector(".lightbox-prev").addEventListener("click", () => lightboxShow(lightboxState.index - 1));
-  div.querySelector(".lightbox-next").addEventListener("click", () => lightboxShow(lightboxState.index + 1));
-  div.addEventListener("click", (e) => { if (e.target === div) closeLightbox(); });
-  document.addEventListener("keydown", (e) => {
-    if (!div.classList.contains("is-open")) return;
-    if (e.key === "Escape") closeLightbox();
-    if (e.key === "ArrowLeft") lightboxShow(lightboxState.index - 1);
-    if (e.key === "ArrowRight") lightboxShow(lightboxState.index + 1);
-  });
-  // basic swipe support
-  let touchX = null;
-  div.addEventListener("touchstart", (e) => { touchX = e.touches[0].clientX; });
-  div.addEventListener("touchend", (e) => {
-    if (touchX === null) return;
-    const dx = e.changedTouches[0].clientX - touchX;
-    if (Math.abs(dx) > 40) lightboxShow(lightboxState.index + (dx < 0 ? 1 : -1));
-    touchX = null;
-  });
-}
-
-function openLightbox(product, images, startIndex, intent) {
-  if (!images.length) return;
-  ensureLightbox();
-  lightboxState = { images, index: startIndex || 0, product };
-  document.getElementById("lightboxTitle").textContent = product.name;
-  const av = AVAILABILITY[product.availability] || AVAILABILITY.ask;
-  const badge = document.getElementById("lightboxBadge");
-  badge.textContent = av.label;
-  badge.className = `badge ${av.className}`;
-  lightboxShow(lightboxState.index);
-  document.getElementById("lightboxWa").classList.toggle("is-suggested", intent !== "reserve");
-  document.getElementById("lightboxReserve").classList.toggle("is-suggested", intent === "reserve");
-  document.getElementById("lightbox").classList.add("is-open");
-  document.body.style.overflow = "hidden";
-}
-
-function closeLightbox() {
-  const el = document.getElementById("lightbox");
-  if (el) el.classList.remove("is-open");
-  document.body.style.overflow = "";
-}
-
-function lightboxShow(index) {
-  const st = lightboxState;
-  if (!st.images.length) return;
-  st.index = ((index % st.images.length) + st.images.length) % st.images.length;
-  const src = st.images[st.index];
-  document.getElementById("lightboxImg").src = src;
-  document.getElementById("lightboxDots").innerHTML = st.images
-    .map((_, i) => `<span class="dot ${i === st.index ? "is-active" : ""}"></span>`)
-    .join("");
-  const p = st.product;
-  let absoluteSrc = src;
-  try { absoluteSrc = new URL(src, location.href).href; } catch (e) { /* leave relative if it fails */ }
-  const askMsg = `Hi Nayra Beauty! I'd like to ask about "${p.name}" (${categoryLabel(p.category)}). Is it available, and what's the price?\n\nPhoto: ${absoluteSrc}`;
-  const reserveMsg = `Hi Nayra Beauty! I'd like to reserve "${p.name}" (${categoryLabel(p.category)}). Could you hold it for me?\n\nPhoto: ${absoluteSrc}`;
-  document.getElementById("lightboxWa").href = waLink(askMsg);
-  document.getElementById("lightboxReserve").href = waLink(reserveMsg);
-}
-
-document.addEventListener("click", (e) => {
-  const media = e.target.closest(".product-media[data-product]");
-  if (!media) return;
-  let product;
-  try { product = JSON.parse(media.dataset.product); } catch (err) { return; }
-  const galEl = media.querySelector(".gallery");
-  const st = galEl ? GalleryState.get(galEl.dataset.galleryId) : null;
-  if (!st || !st.imgs.length) return; // nothing to zoom into yet
-  const images = st.imgs.map((img) => img.src);
-  openLightbox(product, images, st.index);
-});
-
-document.addEventListener("click", (e) => {
-  const btn = e.target.closest(".js-open-photo-picker");
-  if (!btn) return;
-  const card = btn.closest(".product-card");
-  const media = card ? card.querySelector(".product-media[data-product]") : null;
-  let product;
-  try { product = media ? JSON.parse(media.dataset.product) : null; } catch (err) { product = null; }
-  const galEl = media ? media.querySelector(".gallery") : null;
-  const st = galEl ? GalleryState.get(galEl.dataset.galleryId) : null;
-  const images = st && st.imgs.length ? st.imgs.map((img) => img.src) : [];
-  if (product && images.length) {
-    // Real photos exist — make the visitor pick the exact one before messaging.
-    openLightbox(product, images, st.index, btn.dataset.intent);
-  } else {
-    // No photo to choose from yet — send the plain message as before.
-    window.open(btn.dataset.fallbackHref, "_blank", "noopener");
   }
-});
-
-/* ---------------------------------------------------------------
-   Category tiles / product cards / grid
-   --------------------------------------------------------------- */
-function renderCategoryTiles(targetId) {
-  const el = document.getElementById(targetId);
-  if (!el) return;
-  el.innerHTML = CATEGORIES.map(
-    (c) => `
-    <a class="cat-card" href="category.html?cat=${c.slug}">
-      <div class="cat-photo">${galleryHtml(`gal-cat-${c.slug}`, categoryImageCandidates(c.slug), c.icon, c.label)}</div>
-      <div class="cat-body">
-        <h3>${c.label}</h3>
-        <p>${c.blurb}</p>
-        <span class="go">Browse →</span>
-      </div>
-    </a>`
-  ).join("");
+  return `<div class="status-card">
+    <h3>Nothing matches that yet</h3>
+    <p>Colours and sets change often. Send us a photo or a short description and we'll look.</p>
+    <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${escapeHtml(waLink("Hi Nayra Beauty! I'm looking for something specific — could you help?"))}">Ask on WhatsApp</a>
+  </div>`;
 }
 
-function productCardHtml(p) {
-  const av = AVAILABILITY[p.availability] || AVAILABILITY.ask;
-  const cat = CATEGORIES.find((c) => c.slug === p.category);
-  const iconKind = cat ? cat.icon : "dot";
-  const tags = (p.tags || "").split(",").map((t) => t.trim()).filter(Boolean);
+function galleryHtml(images, label) {
+  if (!images.length) return "";
+  const slides = images.map((src, index) => (
+    `<img src="${escapeHtml(src)}" alt="${escapeHtml(label)}${images.length > 1 ? `, photo ${index + 1} of ${images.length}` : ""}" ${index === 0 ? 'loading="eager"' : 'loading="lazy"'} decoding="async">`
+  )).join("");
+  const controls = images.length > 1 ? `
+    <button type="button" class="gallery-nav is-prev" aria-label="Previous photo">${chevron("prev")}</button>
+    <button type="button" class="gallery-nav is-next" aria-label="Next photo">${chevron("next")}</button>
+    <div class="gallery-dots" aria-hidden="true">${images.map((_, index) => `<span class="dot${index === 0 ? " is-active" : ""}"></span>`).join("")}</div>
+    <span class="gallery-hint">View</span>` : `<span class="gallery-hint">View</span>`;
+  return `<div class="gallery-track" data-gallery tabindex="0" aria-label="Photos of ${escapeHtml(label)}">${slides}</div>${controls}`;
+}
+
+function setCardLinks(card, photoUrl) {
+  const product = readProduct(card);
+  if (!product) return;
+  const ask = card.querySelector('[data-intent="ask"]');
+  const reserve = card.querySelector('[data-intent="reserve"]');
+  if (ask) ask.href = waLinkForProduct(product, photoUrl);
+  if (reserve) reserve.href = waLinkForReserve(product, photoUrl);
+}
+
+function slideIndex(track) {
+  const width = track.clientWidth || 1;
+  const count = track.querySelectorAll("img").length;
+  if (!count) return 0;
+  return Math.max(0, Math.min(count - 1, Math.round(track.scrollLeft / width)));
+}
+
+function refreshGallery(track) {
+  const gallery = track.closest(".gallery");
+  const images = [...track.querySelectorAll("img")];
+  const index = images.length ? slideIndex(track) : 0;
+  const dots = gallery ? gallery.querySelector(".gallery-dots") : null;
+  if (dots) {
+    dots.innerHTML = images.length > 1
+      ? images.map((_, dotIndex) => `<span class="dot${dotIndex === index ? " is-active" : ""}"></span>`).join("")
+      : "";
+  }
+  if (gallery) {
+    gallery.querySelectorAll(".gallery-nav").forEach((button) => {
+      button.hidden = images.length < 2;
+    });
+  }
+  const hint = gallery?.querySelector(".gallery-hint");
+  if (hint) hint.hidden = images.length === 0;
+  if (!images.length && gallery) {
+    gallery.querySelectorAll(".gallery-nav, .gallery-dots, .gallery-hint").forEach((node) => node.remove());
+    if (!gallery.querySelector(".fallback")) {
+      const iconKind = gallery.closest("[data-icon]")?.dataset.icon || "dot";
+      gallery.insertAdjacentHTML("beforeend", `<span class="fallback">${icon(iconKind, "rgba(255,255,255,0.72)")}</span>`);
+    }
+    track.remove();
+    return;
+  }
+  const card = track.closest(".product-card");
+  if (card) setCardLinks(card, images[index] ? (images[index].currentSrc || images[index].src) : "");
+}
+
+function bindGallery(track) {
+  if (track.dataset.bound === "1") return;
+  track.dataset.bound = "1";
+  track.querySelectorAll("img").forEach((img) => {
+    img.addEventListener("error", () => {
+      img.remove();
+      refreshGallery(track);
+    });
+  });
+  track.addEventListener("scroll", () => refreshGallery(track), { passive: true });
+  track.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      track.scrollBy({
+        left: (event.key === "ArrowRight" ? 1 : -1) * track.clientWidth,
+        behavior: scrollBehavior(),
+      });
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      openFromTrack(track);
+    }
+  });
+  refreshGallery(track);
+}
+
+function hydrateGalleries(scope) {
+  scope.querySelectorAll("[data-gallery]").forEach(bindGallery);
+  scope.querySelectorAll("img.cover").forEach((img) => {
+    img.addEventListener("error", () => img.remove());
+  });
+}
+
+function productCardHtml(product) {
+  const availability = AVAILABILITY[product.availability] || AVAILABILITY.ask;
+  const category = CATEGORIES.find((item) => item.slug === product.category);
+  const iconKind = category ? category.icon : "dot";
+  const tags = String(product.tags || "").split(",").map((tag) => tag.trim()).filter(Boolean);
   const badgeTag = tags.includes("new") ? "New" : tags.includes("offer") ? "Offer" : tags.includes("seasonal") ? "Seasonal" : "";
-  const galleryId = `gal-${p.id}`;
-  const productMeta = JSON.stringify({ id: p.id, name: p.name, category: p.category, availability: p.availability }).replace(/"/g, "&quot;");
+  const images = productImageList(product);
+  const photo = images[0] || "";
+  const askHref = waLinkForProduct(product, photo);
+  const reserveHref = waLinkForReserve(product, photo);
   return `
-    <article class="product-card">
-      <div class="product-media" data-product="${productMeta}">
-        ${badgeTag ? `<span class="product-tag">${badgeTag}</span>` : ""}
-        ${galleryHtml(galleryId, productImageCandidates(p), iconKind, p.name)}
-        <span class="gallery-hint">Tap to view</span>
+    <article class="product-card" data-product="${productRecord(product)}">
+      <div class="product-media" data-icon="${escapeHtml(iconKind)}">
+        ${badgeTag ? `<span class="product-tag">${escapeHtml(badgeTag)}</span>` : ""}
+        <div class="gallery">
+          <span class="fallback">${icon(iconKind, "rgba(255,255,255,0.72)")}</span>
+          ${galleryHtml(images, product.name)}
+        </div>
       </div>
       <div class="product-body">
-        <h3>${p.name}</h3>
+        <p class="product-cat">${escapeHtml(categoryLabel(product.category))}</p>
+        <h3>${escapeHtml(product.name)}</h3>
         <div class="product-meta">
-          <span class="badge ${av.className}">${av.label}</span>
+          <span class="badge ${availability.className}">${escapeHtml(availability.label)}</span>
         </div>
-        ${p.note ? `<p class="product-note">${p.note}</p>` : ""}
+        ${product.note ? `<p class="product-note">${escapeHtml(product.note)}</p>` : ""}
         <div class="product-actions">
-          <button type="button" class="btn btn-primary btn-sm js-open-photo-picker" data-intent="ask" data-fallback-href="${waLinkForProduct({ ...p, categoryLabel: categoryLabel(p.category) })}">Ask on WhatsApp</button>
-          <button type="button" class="btn btn-outline btn-sm js-open-photo-picker" data-intent="reserve" data-fallback-href="${waLinkForReserve({ ...p, categoryLabel: categoryLabel(p.category) })}">Reserve</button>
+          <a class="btn btn-whatsapp btn-sm" data-intent="ask" target="_blank" rel="noopener" href="${escapeHtml(askHref)}">Ask on WhatsApp</a>
+          <a class="btn btn-outline btn-sm" data-intent="reserve" target="_blank" rel="noopener" href="${escapeHtml(reserveHref)}">Reserve</a>
         </div>
       </div>
     </article>`;
 }
 
-/**
- * Renders a grid of featured products (e.g. New Arrivals / Offers on the homepage).
- */
+function renderCategoryTiles(targetId) {
+  const el = document.getElementById(targetId);
+  if (!el) return;
+  el.innerHTML = CATEGORIES.map((category) => {
+    const images = categoryImageList(category);
+    return `
+      <a class="cat-card" href="category.html?cat=${encodeURIComponent(category.slug)}">
+        <div class="cat-photo" data-icon="${escapeHtml(category.icon)}">
+          <span class="fallback">${icon(category.icon, "rgba(255,255,255,0.72)")}</span>
+          ${images[0] ? `<img class="cover" src="${escapeHtml(images[0])}" alt="" loading="lazy" decoding="async">` : ""}
+        </div>
+        <div class="cat-body">
+          <h3>${escapeHtml(category.label)}</h3>
+          <p>${escapeHtml(category.blurb)}</p>
+          <span class="go">Browse</span>
+        </div>
+      </a>`;
+  }).join("");
+  hydrateGalleries(el);
+}
+
 async function renderFeatured(targetId, { tag, limit = 4 } = {}) {
   const el = document.getElementById(targetId);
   if (!el) return;
-  const items = await loadCatalogue();
-  const filtered = items.filter((p) => !tag || (p.tags || "").split(",").map((t) => t.trim()).includes(tag));
-  const list = (filtered.length ? filtered : items).slice(0, limit);
-  el.innerHTML = list.map(productCardHtml).join("") || `<p class="empty-state">Nothing to show yet — check back soon.</p>`;
+  const { items, status } = await loadCatalogue();
+  if (status === "error") {
+    el.innerHTML = statusCard("error");
+    return;
+  }
+  const filtered = items.filter((product) => !tag || String(product.tags || "").split(",").map((item) => item.trim()).includes(tag));
+  const list = filtered.slice(0, limit);
+  el.innerHTML = list.length ? list.map(productCardHtml).join("") : statusCard("empty");
+  hydrateGalleries(el);
 }
 
-/**
- * Full filterable + searchable catalogue grid, used on category.html.
- */
 async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId }) {
   const grid = document.getElementById(gridId);
   const bar = document.getElementById(filterBarId);
   const search = document.getElementById(searchId);
   const count = document.getElementById(resultCountId);
-  const all = await loadCatalogue();
-
+  const banner = document.getElementById("tagBanner");
+  const { items, status } = await loadCatalogue();
   const params = new URLSearchParams(location.search);
   let activeCat = params.get("cat") || "all";
   const activeTag = params.get("tag") || "";
 
+  if (status === "error") {
+    if (grid) grid.innerHTML = statusCard("error");
+    if (count) count.textContent = "";
+    if (search) search.disabled = true;
+    return;
+  }
+
   if (bar) {
-    const chips = [{ slug: "all", label: "All Products" }, ...CATEGORIES].map(
-      (c) => `<button class="chip ${c.slug === activeCat ? "is-active" : ""}" data-slug="${c.slug}">${c.label}</button>`
-    );
-    bar.innerHTML = chips.join("");
-    bar.addEventListener("click", (e) => {
-      const btn = e.target.closest(".chip");
-      if (!btn) return;
-      activeCat = btn.dataset.slug;
-      [...bar.children].forEach((c) => c.classList.toggle("is-active", c === btn));
+    bar.innerHTML = [{ slug: "all", label: "All products" }, ...CATEGORIES].map((category) => (
+      `<button type="button" class="chip" data-slug="${escapeHtml(category.slug)}" aria-pressed="${category.slug === activeCat ? "true" : "false"}">${escapeHtml(category.label)}</button>`
+    )).join("");
+    bar.addEventListener("click", (event) => {
+      const button = event.target.closest(".chip");
+      if (!button) return;
+      activeCat = button.dataset.slug;
+      [...bar.children].forEach((chip) => chip.setAttribute("aria-pressed", chip === button ? "true" : "false"));
       const url = new URL(location.href);
       if (activeCat === "all") url.searchParams.delete("cat");
       else url.searchParams.set("cat", activeCat);
-      history.replaceState(null, "", url);
+      history.pushState({ cat: activeCat }, "", url);
       draw();
     });
   }
 
+  window.addEventListener("popstate", () => {
+    activeCat = new URLSearchParams(location.search).get("cat") || "all";
+    if (bar) {
+      [...bar.children].forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.slug === activeCat ? "true" : "false"));
+    }
+    draw();
+  });
+
   if (search) search.addEventListener("input", draw);
 
+  function syncBanner() {
+    if (!banner) return;
+    const titles = { new: "new arrivals", offer: "current offers", seasonal: "seasonal products" };
+    banner.replaceChildren();
+    if (!titles[activeTag]) {
+      banner.hidden = true;
+      return;
+    }
+    banner.hidden = false;
+    const url = new URL("category.html", location.href);
+    if (activeCat !== "all") url.searchParams.set("cat", activeCat);
+    banner.append(document.createTextNode(`Showing ${titles[activeTag]}. `));
+    const link = document.createElement("a");
+    link.href = `${url.pathname.split("/").pop()}${url.search}`;
+    link.textContent = "Show the full catalogue";
+    banner.append(link);
+  }
+
+  function syncHeading() {
+    const heading = document.getElementById("catHeading");
+    const blurb = document.getElementById("catBlurb");
+    const title = document.getElementById("pageTitle");
+    const category = CATEGORIES.find((item) => item.slug === activeCat);
+    const tagTitles = { new: "New arrivals", offer: "Current offers", seasonal: "Seasonal products" };
+    if (category) {
+      if (title) title.textContent = `${category.label} — Nayra Beauty`;
+      if (heading) heading.textContent = category.label;
+      if (blurb) blurb.textContent = `${category.blurb} Availability is a general label — message us on WhatsApp to confirm before a special trip.`;
+      return;
+    }
+    if (tagTitles[activeTag]) {
+      if (title) title.textContent = `${tagTitles[activeTag]} — Nayra Beauty`;
+      if (heading) heading.textContent = tagTitles[activeTag];
+      return;
+    }
+    if (title) title.textContent = "Catalogue — Nayra Beauty";
+    if (heading) heading.textContent = "All products";
+    if (blurb) blurb.textContent = "Every counter in the shop, in one catalogue. Availability is a general label, not an exact count — message us on WhatsApp to confirm before you make a special trip.";
+  }
+
   function draw() {
-    const q = (search?.value || "").toLowerCase().trim();
-    const items = all.filter((p) => {
-      const matchesCat = activeCat === "all" || p.category === activeCat;
-      const matchesQ = !q || p.name.toLowerCase().includes(q) || (p.note || "").toLowerCase().includes(q);
-      const matchesTag = !activeTag || (p.tags || "").split(",").map((t) => t.trim()).includes(activeTag);
-      return matchesCat && matchesQ && matchesTag;
+    syncHeading();
+    syncBanner();
+    const query = (search?.value || "").toLowerCase().trim();
+    const visible = items.filter((product) => {
+      const matchesCat = activeCat === "all" || product.category === activeCat;
+      const matchesQuery = !query || product.name.toLowerCase().includes(query) || String(product.note || "").toLowerCase().includes(query);
+      const matchesTag = !activeTag || String(product.tags || "").split(",").map((tag) => tag.trim()).includes(activeTag);
+      return matchesCat && matchesQuery && matchesTag;
     });
-    grid.innerHTML = items.map(productCardHtml).join("") ||
-      `<div class="empty-state">
-         <p>No products match that yet.</p>
-         <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${waLink("Hi Nayra Beauty! I'm looking for something specific — could you help?")}">Ask us on WhatsApp</a>
-       </div>`;
-    if (count) count.textContent = `${items.length} item${items.length === 1 ? "" : "s"}`;
+    grid.innerHTML = visible.length ? visible.map(productCardHtml).join("") : statusCard("empty");
+    hydrateGalleries(grid);
+    if (count) count.textContent = `${visible.length} item${visible.length === 1 ? "" : "s"}`;
   }
 
   draw();
-  return { setCategory: (slug) => { activeCat = slug; draw(); } };
 }
+
+/* ---------------------------------------------------------------
+   Photo dialog
+   --------------------------------------------------------------- */
+let lightboxState = { images: [], index: 0, product: null };
+
+function ensureLightbox() {
+  let dialog = document.getElementById("lightbox");
+  if (dialog) return dialog;
+  dialog = document.createElement("dialog");
+  dialog.id = "lightbox";
+  dialog.className = "lightbox";
+  dialog.innerHTML = `
+    <div class="lightbox-stage">
+      <button type="button" class="lightbox-close" aria-label="Close">×</button>
+      <button type="button" class="lightbox-nav is-prev" aria-label="Previous photo">${chevron("prev")}</button>
+      <img id="lightboxImg" alt="">
+      <button type="button" class="lightbox-nav is-next" aria-label="Next photo">${chevron("next")}</button>
+    </div>
+    <div class="lightbox-footer">
+      <div class="lightbox-heading">
+        <h3 id="lightboxTitle"></h3>
+        <span class="badge" id="lightboxBadge"></span>
+      </div>
+      <p class="lightbox-hint" id="lightboxHint"></p>
+      <div class="lightbox-dots" id="lightboxDots" aria-hidden="true"></div>
+      <div class="lightbox-actions">
+        <a class="btn btn-whatsapp btn-sm" id="lightboxWa" target="_blank" rel="noopener">Ask on WhatsApp</a>
+        <a class="btn btn-outline btn-sm" id="lightboxReserve" target="_blank" rel="noopener">Reserve</a>
+      </div>
+    </div>`;
+  document.body.appendChild(dialog);
+  dialog.querySelector(".lightbox-close").addEventListener("click", () => dialog.close());
+  dialog.querySelector(".is-prev").addEventListener("click", () => lightboxShow(lightboxState.index - 1));
+  dialog.querySelector(".is-next").addEventListener("click", () => lightboxShow(lightboxState.index + 1));
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") lightboxShow(lightboxState.index - 1);
+    if (event.key === "ArrowRight") lightboxShow(lightboxState.index + 1);
+  });
+  dialog.addEventListener("close", () => { dialog.querySelector("#lightboxImg").removeAttribute("src"); });
+  let touchX = null;
+  dialog.addEventListener("touchstart", (event) => { touchX = event.touches[0].clientX; }, { passive: true });
+  dialog.addEventListener("touchend", (event) => {
+    if (touchX === null) return;
+    const delta = event.changedTouches[0].clientX - touchX;
+    if (Math.abs(delta) > 40) lightboxShow(lightboxState.index + (delta < 0 ? 1 : -1));
+    touchX = null;
+  });
+  return dialog;
+}
+
+function openLightbox(product, images, startIndex) {
+  if (!product || !images.length) return;
+  const dialog = ensureLightbox();
+  lightboxState = { images, index: startIndex || 0, product };
+  document.getElementById("lightboxTitle").textContent = product.name;
+  const availability = AVAILABILITY[product.availability] || AVAILABILITY.ask;
+  const badge = document.getElementById("lightboxBadge");
+  badge.textContent = availability.label;
+  badge.className = `badge ${availability.className}`;
+  lightboxShow(lightboxState.index);
+  if (!dialog.open) dialog.showModal();
+}
+
+function lightboxShow(index) {
+  const state = lightboxState;
+  if (!state.images.length) return;
+  state.index = ((index % state.images.length) + state.images.length) % state.images.length;
+  const src = state.images[state.index];
+  const image = document.getElementById("lightboxImg");
+  image.src = src;
+  image.alt = `${state.product.name}, photo ${state.index + 1} of ${state.images.length}`;
+  document.getElementById("lightboxHint").textContent = state.images.length > 1
+    ? `Photo ${state.index + 1} of ${state.images.length}`
+    : "This is the photo that will be sent with your message.";
+  document.getElementById("lightboxDots").innerHTML = state.images.length > 1
+    ? state.images.map((_, dotIndex) => `<span class="dot${dotIndex === state.index ? " is-active" : ""}"></span>`).join("")
+    : "";
+  document.querySelectorAll("#lightbox .lightbox-nav").forEach((button) => {
+    button.hidden = state.images.length < 2;
+  });
+  document.getElementById("lightboxWa").href = waLinkForProduct(state.product, src);
+  document.getElementById("lightboxReserve").href = waLinkForReserve(state.product, src);
+}
+
+function openFromTrack(track) {
+  const product = readProduct(track);
+  const images = [...track.querySelectorAll("img")].map((img) => img.currentSrc || img.src);
+  if (!product || !images.length) return;
+  openLightbox(product, images, slideIndex(track));
+}
+
+document.addEventListener("click", (event) => {
+  const nav = event.target.closest(".gallery-nav");
+  if (nav) {
+    event.preventDefault();
+    event.stopPropagation();
+    const track = nav.closest(".gallery")?.querySelector("[data-gallery]");
+    if (!track) return;
+    const direction = nav.classList.contains("is-next") ? 1 : -1;
+    track.scrollBy({ left: direction * track.clientWidth, behavior: scrollBehavior() });
+    return;
+  }
+  const track = event.target.closest("[data-gallery]");
+  if (!track) return;
+  openFromTrack(track);
+});

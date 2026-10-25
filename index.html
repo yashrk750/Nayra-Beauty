@@ -3,26 +3,66 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10233F">
 <title>Nayra Beauty — Bangles, Purses, Jewellery & Cosmetics, Kamothe</title>
-<meta name="description" content="Nayra Beauty, Kamothe, Navi Mumbai — bangles, purses & bags, imitation jewellery, cosmetics and hair accessories. Message us on WhatsApp or visit the shop.">
+<meta name="description" content="Nayra Beauty, Kamothe, Navi Mumbai — bangles, purses and bags, imitation jewellery, cosmetics and hair accessories. Message us on WhatsApp or visit the shop.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nayra Beauty">
+<meta property="og:title" content="Nayra Beauty — Bangles, Purses, Jewellery & Cosmetics, Kamothe">
+<meta property="og:description" content="Nayra Beauty, Kamothe, Navi Mumbai — bangles, purses and bags, imitation jewellery, cosmetics and hair accessories. Message us on WhatsApp or visit the shop.">
+<meta property="og:locale" content="en_IN">
 <link rel="icon" href="assets/img/logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/css/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Store",
+  "name": "Nayra Beauty",
+  "description": "Nayra Beauty in Kamothe, Navi Mumbai stocks bangles, purses and bags, imitation jewellery, cosmetics and hair accessories.",
+  "telephone": "+918108354298",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Shop no. 14, Vaikunth CHS, Sector-19, Kamothe",
+    "addressLocality": "Navi Mumbai",
+    "addressRegion": "Maharashtra",
+    "addressCountry": "IN"
+  },
+  "openingHoursSpecification": {
+    "@type": "OpeningHoursSpecification",
+    "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+    "opens": "09:30",
+    "closes": "23:00"
+  },
+  "sameAs": ["https://www.instagram.com/_nayra_beauty_/"]
+}
+</script>
 </head>
 <body data-page="home">
-
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header" id="site-header"></header>
-
-<main>
+<main id="main">
   <section class="hero">
     <div class="container hero-grid">
-      <p class="eyebrow">Nayra Beauty · Kamothe, Navi Mumbai</p>
-      <h1 id="heroHeading">A Complete Cosmetics, Imitation Jewellery and Purse Shop</h1>
-      <p class="lede">Bangles, bags, imitation jewellery, cosmetics and hair accessories — everything for your everyday and festive look, all under one roof. New pieces come in often, so message us on WhatsApp to check what's in before you visit.</p>
-      <div class="hero-actions">
-        <a class="btn btn-whatsapp" target="_blank" rel="noopener" id="heroWa">Ask on WhatsApp</a>
-        <a class="btn btn-outline" href="category.html">Browse Categories</a>
-        <a class="btn btn-ghost btn-ghost-bordered" href="location.html">Store Location & Hours</a>
+      <div class="hero-copy">
+        <p class="eyebrow">Nayra Beauty · Kamothe, Navi Mumbai</p>
+        <h1 id="heroHeading">A Complete Cosmetics, Imitation Jewellery and Purse Shop</h1>
+        <p class="lede">Bangles, bags, imitation jewellery, cosmetics and hair accessories — everything for your everyday and festive look, all under one roof. New pieces come in often, so message us on WhatsApp to check what's in before you visit.</p>
+        <div class="hero-actions">
+          <a class="btn btn-whatsapp" id="heroWa" target="_blank" rel="noopener">Ask on WhatsApp</a>
+          <a class="btn btn-outline" href="category.html">Browse categories</a>
+        </div>
+        <a class="text-link" href="location.html">Store location and hours</a>
       </div>
+      <aside class="visit-card">
+        <p class="eyebrow">Visit the shop</p>
+        <h2>Open every day</h2>
+        <p id="heroAddress"></p>
+        <ul class="hours-list" id="heroHours"></ul>
+        <a class="btn btn-primary" id="heroDir" target="_blank" rel="noopener">Get directions</a>
+      </aside>
     </div>
   </section>
 
@@ -39,91 +79,74 @@
     </div>
   </section>
 
-  <section class="section" style="padding-top:0">
+  <section class="section">
     <div class="container">
       <div class="section-head">
         <div>
           <p class="eyebrow">Just in</p>
-          <h2>New Arrivals</h2>
+          <h2>New arrivals</h2>
         </div>
-        <a class="btn btn-ghost btn-sm" href="category.html?tag=new">See all new arrivals</a>
+        <a class="text-link" href="category.html?tag=new">See all new arrivals</a>
       </div>
-      <div class="product-grid" id="newArrivals"></div>
+      <div class="product-grid" id="newArrivals"><div class="status-card"><p>Loading the catalogue…</p></div></div>
     </div>
   </section>
 
-  <section class="section" style="padding-top:0">
+  <section class="section">
     <div class="container">
       <div class="section-head">
         <div>
           <p class="eyebrow">Worth asking about</p>
-          <h2>Current Offers</h2>
+          <h2>Current offers</h2>
         </div>
-        <a class="btn btn-ghost btn-sm" href="category.html?tag=offer">See all offers</a>
+        <a class="text-link" href="category.html?tag=offer">See all offers</a>
       </div>
-      <div class="product-grid" id="offers"></div>
+      <div class="product-grid" id="offers"><div class="status-card"><p>Loading the catalogue…</p></div></div>
     </div>
   </section>
 
-  <section class="section" style="padding-top:0">
+  <section class="section">
     <div class="container">
       <div class="highlight-grid">
-        <div class="highlight">
+        <article class="highlight">
           <p class="num">Stock changes often</p>
           <h3>New batches, regularly</h3>
           <p>We don't stock one design in bulk, so the shelf looks a little different every few weeks. Ask us what's new.</p>
-        </div>
-        <div class="highlight">
+        </article>
+        <article class="highlight">
           <p class="num">Check before you visit</p>
           <h3>Enquire on WhatsApp</h3>
           <p>Send us a photo of what you're looking for, or ask about a category, and we'll tell you what's currently in stock.</p>
-        </div>
-        <div class="highlight">
+        </article>
+        <article class="highlight">
           <p class="num">All year round</p>
-          <h3>Festive & seasonal picks</h3>
+          <h3>Festive and seasonal picks</h3>
           <p>Rakhi, Diwali, wedding season — our seasonal counter rotates through the year, so there's always something new.</p>
-        </div>
+        </article>
       </div>
     </div>
   </section>
 
-  <section class="section" style="padding-top:0">
+  <section class="section">
     <div class="container">
-      <div class="strip">
+      <div class="cta-band">
         <div>
-          <h3>Visit the Shop</h3>
+          <h2>Come see the colour in person</h2>
           <p id="stripAddress"></p>
-          <div class="hero-actions" style="margin-top:16px">
-            <a class="btn btn-whatsapp btn-sm" id="dirLink" target="_blank" rel="noopener">Get Directions</a>
-            <a class="btn btn-outline-light btn-sm" href="location.html">Store Hours</a>
-          </div>
         </div>
-        <div>
-          <h3>Opening Hours</h3>
-          <ul class="hours-list" id="hoursList"></ul>
+        <div class="hero-actions">
+          <a class="btn btn-whatsapp" id="bandWa" target="_blank" rel="noopener">Ask on WhatsApp</a>
+          <a class="btn btn-outline-light" id="dirLink" target="_blank" rel="noopener">Get directions</a>
         </div>
       </div>
     </div>
   </section>
 </main>
-
 <footer class="site-footer" id="site-footer"></footer>
 <div id="wa-float"></div>
-
 <script src="assets/js/config.js"></script>
 <script src="assets/js/data.js"></script>
-<script src="assets/js/main.js"></script>
 <script src="assets/js/catalogue.js"></script>
-<script>
-  document.getElementById("heroHeading").textContent = STORE.tagline;
-  document.getElementById("heroWa").href = waLink("Hi Nayra Beauty! I'd love to know what's new in store.");
-  document.getElementById("dirLink").href = STORE.mapsUrl;
-  document.getElementById("stripAddress").textContent = STORE.address + ", " + STORE.city;
-  document.getElementById("hoursList").innerHTML = STORE.hours
-    .map((h) => `<li><span class="day">${h.day}</span><span class="time">${h.time}</span></li>`).join("");
-  renderCategoryTiles("catTiles");
-  renderFeatured("newArrivals", { tag: "new", limit: 4 });
-  renderFeatured("offers", { tag: "offer", limit: 4 });
-</script>
+<script src="assets/js/main.js"></script>
 </body>
 </html>

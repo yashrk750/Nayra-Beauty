@@ -3,75 +3,62 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title id="pageTitle">Categories — Nayra Beauty</title>
-<meta name="description" content="Browse Nayra Beauty's catalogue — bangles, purses & bags, imitation jewellery, cosmetics, hair accessories, gift items and seasonal products.">
+<meta name="theme-color" content="#10233F">
+<title id="pageTitle">Catalogue — Nayra Beauty</title>
+<meta name="description" content="Browse Nayra Beauty's catalogue — bangles, purses and bags, imitation jewellery, cosmetics, hair accessories, gift items and seasonal products.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nayra Beauty">
+<meta property="og:title" content="Catalogue — Nayra Beauty">
+<meta property="og:description" content="Browse Nayra Beauty's catalogue — bangles, purses and bags, imitation jewellery, cosmetics, hair accessories, gift items and seasonal products.">
+<meta property="og:locale" content="en_IN">
 <link rel="icon" href="assets/img/logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/css/style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Store","name":"Nayra Beauty","telephone":"+918108354298","address":{"@type":"PostalAddress","streetAddress":"Shop no. 14, Vaikunth CHS, Sector-19, Kamothe","addressLocality":"Navi Mumbai","addressRegion":"Maharashtra","addressCountry":"IN"},"openingHours":"Mo-Su 09:30-23:00"}
+</script>
 </head>
 <body data-page="categories">
-
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header" id="site-header"></header>
-
-<main>
+<main id="main">
   <section class="page-hero">
     <div class="container">
       <p class="breadcrumb"><a href="index.html">Home</a> / Categories</p>
-      <h1 id="catHeading">All Products</h1>
-      <p id="catBlurb">Every counter in the shop, in one scrollable catalogue. Availability is shown as a general label, not an exact count — message us on WhatsApp to confirm before you make a special trip.</p>
+      <h1 id="catHeading">All products</h1>
+      <p id="catBlurb">Every counter in the shop, in one catalogue. Availability is a general label, not an exact count — message us on WhatsApp to confirm before you make a special trip.</p>
     </div>
   </section>
-
-  <section class="section" style="padding-top:20px">
+  <section class="section">
     <div class="container">
-      <div class="filters" id="filterBar"></div>
+      <div class="filters" id="filterBar" role="group" aria-label="Categories"></div>
+      <p class="tag-banner" id="tagBanner" hidden></p>
       <div class="search-row">
-        <input type="search" id="searchInput" placeholder="Search the catalogue, e.g. &quot;bangle&quot; or &quot;clutch&quot;">
-        <span class="chip" id="resultCount" style="background:var(--blush); border-color:transparent; color:var(--rani-dark);"></span>
+        <div class="search-field">
+          <label for="searchInput">Search the catalogue</label>
+          <input type="search" id="searchInput" placeholder="Try bangle, clutch, or kajal">
+        </div>
+        <p class="result-count" id="resultCount" aria-live="polite"></p>
       </div>
-      <div class="product-grid" id="productGrid"></div>
+      <div class="product-grid" id="productGrid"><div class="status-card"><p>Loading the catalogue…</p></div></div>
     </div>
   </section>
-
-  <section class="section" style="padding-top:0">
+  <section class="section">
     <div class="container">
       <div class="note-box">
         Don't see what you're picturing? Colours, sets and quantities change often — send us a photo or description on WhatsApp and we'll check the shelf for you.
-        <a class="btn btn-whatsapp btn-sm" style="margin-left:12px" target="_blank" rel="noopener" id="noteWa">Ask on WhatsApp</a>
+        <a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener" id="noteWa">Ask on WhatsApp</a>
       </div>
     </div>
   </section>
 </main>
-
 <footer class="site-footer" id="site-footer"></footer>
 <div id="wa-float"></div>
-
 <script src="assets/js/config.js"></script>
 <script src="assets/js/data.js"></script>
-<script src="assets/js/main.js"></script>
 <script src="assets/js/catalogue.js"></script>
-<script>
-  document.getElementById("noteWa").href = waLink("Hi Nayra Beauty! I'm looking for something that might not be on the site — can you check for me?");
-
-  const params = new URLSearchParams(location.search);
-  const slug = params.get("cat");
-  const tag = params.get("tag");
-  const cat = CATEGORIES.find((c) => c.slug === slug);
-  if (cat) {
-    document.getElementById("pageTitle").textContent = `${cat.label} — Nayra Beauty`;
-    document.getElementById("catHeading").textContent = cat.label;
-    document.getElementById("catBlurb").textContent = `${cat.blurb} Availability is shown as a general label — message us on WhatsApp to confirm before a special trip.`;
-  } else if (tag) {
-    const titles = { new: "New Arrivals", offer: "Current Offers", seasonal: "Seasonal Products" };
-    document.getElementById("pageTitle").textContent = `${titles[tag] || "Products"} — Nayra Beauty`;
-    document.getElementById("catHeading").textContent = titles[tag] || "Products";
-  }
-
-  initCatalogueGrid({
-    gridId: "productGrid",
-    filterBarId: "filterBar",
-    searchId: "searchInput",
-    resultCountId: "resultCount",
-  });
-</script>
+<script src="assets/js/main.js"></script>
 </body>
 </html>

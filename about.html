@@ -3,16 +3,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10233F">
 <title>About — Nayra Beauty</title>
 <meta name="description" content="Nayra Beauty, Kamothe, Navi Mumbai — cosmetics, imitation jewellery, bangles, purses and bags, and hair accessories.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nayra Beauty">
+<meta property="og:title" content="About — Nayra Beauty">
+<meta property="og:description" content="Nayra Beauty, Kamothe, Navi Mumbai — cosmetics, imitation jewellery, bangles, purses and bags, and hair accessories.">
+<meta property="og:locale" content="en_IN">
 <link rel="icon" href="assets/img/logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/css/style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Store","name":"Nayra Beauty","telephone":"+918108354298","address":{"@type":"PostalAddress","streetAddress":"Shop no. 14, Vaikunth CHS, Sector-19, Kamothe","addressLocality":"Navi Mumbai","addressRegion":"Maharashtra","addressCountry":"IN"},"openingHours":"Mo-Su 09:30-23:00","sameAs":["https://www.instagram.com/_nayra_beauty_/"]}
+</script>
 </head>
 <body data-page="about">
-
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header" id="site-header"></header>
-
-<main>
+<main id="main">
   <section class="page-hero">
     <div class="container">
       <p class="breadcrumb"><a href="index.html">Home</a> / About</p>
@@ -20,62 +31,54 @@
       <p>Nayra Beauty is a local shop in Kamothe, Navi Mumbai, stocking cosmetics, imitation jewellery, bangles, purses and bags, and hair accessories — everything you need to finish a look, in one shop.</p>
     </div>
   </section>
-
-  <section class="section" style="padding-top:12px">
+  <section class="section">
     <div class="container">
       <div class="highlight-grid">
-        <div class="highlight">
+        <article class="highlight">
           <p class="num">Our stock</p>
           <h3>New pieces, regularly</h3>
           <p>We don't stock one design in bulk. Stock is refreshed often, so what's on the shelf can look a little different every few weeks.</p>
-        </div>
-        <div class="highlight">
+        </article>
+        <article class="highlight">
           <p class="num">Before you visit</p>
           <h3>Message us first</h3>
           <p>Since pieces move quickly, it's best to check with us on WhatsApp before a special trip — we'll tell you what's currently available.</p>
-        </div>
-        <div class="highlight">
+        </article>
+        <article class="highlight">
           <p class="num">What we carry</p>
           <h3>Six counters, plus seasonal</h3>
-          <p>Cosmetics, imitation jewellery, bangles, purses &amp; bags, hair accessories and gift items, along with a seasonal section for festivals.</p>
-        </div>
+          <p>Cosmetics, imitation jewellery, bangles, purses and bags, hair accessories and gift items, along with a seasonal section for festivals.</p>
+        </article>
       </div>
     </div>
   </section>
-
-  <hr class="ring-divider" aria-hidden="true">
-
-  <section class="section" style="padding-top:0">
+  <section class="section">
     <div class="container">
       <div class="strip">
         <div>
-          <h3>Visit the Shop</h3>
+          <h2>Visit the shop</h2>
           <p>Colours and finishes are easier to judge in person. You're welcome to walk in and browse any time we're open.</p>
-          <div class="hero-actions" style="margin-top:18px">
-            <a class="btn btn-outline btn-sm" href="location.html">Store location &amp; hours</a>
-            <a class="btn btn-whatsapp btn-sm" id="aboutWa" target="_blank" rel="noopener">Say hello on WhatsApp</a>
+          <div class="hero-actions">
+            <a class="btn btn-outline-light" href="location.html">Store location and hours</a>
+            <a class="btn btn-whatsapp" id="aboutWa" target="_blank" rel="noopener">Say hello on WhatsApp</a>
           </div>
         </div>
         <div>
-          <h3>Browse before you visit</h3>
+          <h2>Browse before you visit</h2>
           <p>Get a sense of what's currently on the shelves — new arrivals, seasonal pieces, and anything on offer — before you make the trip.</p>
-          <div class="hero-actions" style="margin-top:18px">
-            <a class="btn btn-primary btn-sm" href="category.html">Browse the catalogue</a>
+          <div class="hero-actions">
+            <a class="btn btn-outline-light" href="category.html">Browse the catalogue</a>
           </div>
         </div>
       </div>
     </div>
   </section>
 </main>
-
 <footer class="site-footer" id="site-footer"></footer>
 <div id="wa-float"></div>
-
 <script src="assets/js/config.js"></script>
 <script src="assets/js/data.js"></script>
+<script src="assets/js/catalogue.js"></script>
 <script src="assets/js/main.js"></script>
-<script>
-  document.getElementById("aboutWa").href = waLink("Hi Nayra Beauty! I'd love to know more about the shop.");
-</script>
 </body>
 </html>

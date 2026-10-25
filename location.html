@@ -3,16 +3,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10233F">
 <title>Store Location & Hours — Nayra Beauty</title>
 <meta name="description" content="Find Nayra Beauty's shop address, opening hours and directions in Kamothe, Navi Mumbai.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nayra Beauty">
+<meta property="og:title" content="Store Location & Hours — Nayra Beauty">
+<meta property="og:description" content="Find Nayra Beauty's shop address, opening hours and directions in Kamothe, Navi Mumbai.">
+<meta property="og:locale" content="en_IN">
 <link rel="icon" href="assets/img/logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/css/style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Store","name":"Nayra Beauty","telephone":"+918108354298","address":{"@type":"PostalAddress","streetAddress":"Shop no. 14, Vaikunth CHS, Sector-19, Kamothe","addressLocality":"Navi Mumbai","addressRegion":"Maharashtra","addressCountry":"IN"},"openingHours":"Mo-Su 09:30-23:00"}
+</script>
 </head>
 <body data-page="location">
-
+<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header" id="site-header"></header>
-
-<main>
+<main id="main">
   <section class="page-hero">
     <div class="container">
       <p class="breadcrumb"><a href="index.html">Home</a> / Visit Us</p>
@@ -20,64 +31,45 @@
       <p>Shop no. 14, Vaikunth CHS, Sector-19, Kamothe, Navi Mumbai.</p>
     </div>
   </section>
-
-  <section class="section" style="padding-top:12px">
+  <section class="section">
     <div class="container contact-grid">
       <div>
         <div class="contact-card">
-          <h3>Address</h3>
+          <h2>Address</h2>
           <ul class="contact-list">
             <li><span class="k">Shop</span><span id="locAddress"></span></li>
             <li><span class="k">Area</span><span id="locCity"></span></li>
           </ul>
-          <div class="hero-actions" style="margin-top:18px">
+          <div class="hero-actions">
             <a class="btn btn-primary btn-sm" id="dirBtn" target="_blank" rel="noopener">Get directions</a>
             <a class="btn btn-outline btn-sm" id="callBtn">Call the store</a>
           </div>
         </div>
-
         <div class="contact-card" style="margin-top:20px">
-          <h3>Opening hours</h3>
-          <ul class="hours-list" id="hoursList"></ul>
-          <p class="product-note" style="margin-top:12px">Hours may shift slightly around festivals — a quick WhatsApp before a special trip is always a good idea.</p>
+          <h2>Opening hours</h2>
+          <ul class="hours-list on-light" id="hoursList"></ul>
+          <p class="product-note">Hours may shift slightly around festivals — a quick WhatsApp before a special trip is always a good idea.</p>
         </div>
       </div>
-
       <div class="map-embed">
-        <iframe
-          id="mapFrame"
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade">
-        </iframe>
+        <iframe id="mapFrame" title="Map showing Nayra Beauty in Kamothe, Navi Mumbai" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       </div>
     </div>
   </section>
-
-  <section class="section" style="padding-top:0">
+  <section class="section">
     <div class="container">
       <div class="note-box">
         Planning to pick up something specific? Message us on WhatsApp before you set out and we'll have it ready at the counter.
-        <a class="btn btn-whatsapp btn-sm" style="margin-left:12px" id="reserveWa" target="_blank" rel="noopener">Reserve an item</a>
+        <a class="btn btn-whatsapp btn-sm" id="reserveWa" target="_blank" rel="noopener">Reserve an item</a>
       </div>
     </div>
   </section>
 </main>
-
 <footer class="site-footer" id="site-footer"></footer>
 <div id="wa-float"></div>
-
 <script src="assets/js/config.js"></script>
 <script src="assets/js/data.js"></script>
+<script src="assets/js/catalogue.js"></script>
 <script src="assets/js/main.js"></script>
-<script>
-  document.getElementById("locAddress").textContent = STORE.address;
-  document.getElementById("locCity").textContent = STORE.city;
-  document.getElementById("dirBtn").href = STORE.mapsUrl;
-  document.getElementById("mapFrame").src = `https://www.google.com/maps?q=${encodeURIComponent(STORE.address + ", " + STORE.city)}&output=embed`;
-  document.getElementById("callBtn").href = `tel:${STORE.callNumber}`;
-  document.getElementById("hoursList").innerHTML = STORE.hours
-    .map((h) => `<li><span class="day">${h.day}</span><span class="time">${h.time}</span></li>`).join("");
-  document.getElementById("reserveWa").href = waLink("Hi Nayra Beauty! I'd like to reserve an item — could you hold it for me?");
-</script>
 </body>
 </html>

@@ -1,46 +1,70 @@
 /* ============================================================
    NAYRA BEAUTY — SITE CONFIG
-   Edit this file to update store details, the WhatsApp number,
-   and (optionally) point the catalogue at a live Google Sheet.
-   No other file needs to change for these details to update
-   everywhere on the site.
+   Shop details live here. The header, footer, hours, map,
+   policies, and WhatsApp links all read this file.
    ============================================================ */
 
 const STORE = {
   name: "Nayra Beauty",
   tagline: "A Complete Cosmetics, Imitation Jewellery and Purse Shop",
+  description: "Nayra Beauty, Kamothe, Navi Mumbai — bangles, purses and bags, imitation jewellery, cosmetics and hair accessories. Message us on WhatsApp or visit the shop.",
   city: "Kamothe, Navi Mumbai, Maharashtra",
   address: "Shop no. 14, Vaikunth CHS, Sector-19, Kamothe",
+  /* Replace this short link with the normal Google Maps directions link for the shop. */
   mapsUrl: "https://share.google/NvSkIQHywDpjZ1RBy",
+  /* Paste the iframe src from Google Maps → Share → Embed a map. Leave blank until you have it. */
+  mapsEmbedUrl: "",
+  /* Live site address, no trailing slash. Used later for link previews. Example: https://nayrabeauty.netlify.app */
+  publicSiteUrl: "",
+  /* Absolute https URL of a shop photo for WhatsApp and Facebook previews. */
+  shareImageUrl: "",
   phoneDisplay: "+91 81083 54298",
-  // WhatsApp number in international format, no + or spaces (used to build wa.me links)
   whatsappNumber: "918108354298",
   callNumber: "+918108354298",
   email: "",
-  instagram: "https://www.instagram.com/_nayra_beauty_?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw==",
+  instagram: "https://www.instagram.com/_nayra_beauty_/",
   hours: [
     { day: "Monday – Sunday", time: "9:30 AM – 11:00 PM" },
   ],
-  // Set to a published Google Sheet CSV URL to make the catalogue
-  // live (File > Share > Publish to web > CSV, in Google Sheets).
-  // Leave blank to use the sample catalogue in data.js.
+  replyLine: "Drop by the shop or say hello on WhatsApp — we usually reply within the hour.",
+  exchangeDays: 3,
+  payments: "We currently accept cash and UPI in store. Ask us about payment options for delivery orders.",
+  policies: [
+    { label: "Cosmetics", text: "For hygiene reasons, opened cosmetics cannot be exchanged or returned." },
+    { label: "Sale items", text: "Items marked as an offer are final sale unless faulty." },
+    { label: "Custom sets", text: "Bangle sets resized or made to a custom colour combination cannot be exchanged." },
+  ],
+  /* Optional. After you deploy apps-script/Code.gs, paste the web app URL here. It is used before the CSV link. */
+  catalogueJsonUrl: "",
   catalogueSheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ0IlGifk94OidOkB6CwDXt5rjCGu3ODoDkkmT51OLCIv0HfKknQmsLT4BVxDMWlYOO05dwV1woAM9k/pub?output=csv",
+  catalogueCacheMinutes: 5,
 };
 
-/**
- * Builds a wa.me link with a pre-filled, product-aware message.
- */
 function waLink(message) {
   const base = `https://wa.me/${STORE.whatsappNumber}`;
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }
 
-function waLinkForProduct(product) {
-  const msg = `Hi Nayra Beauty! I'd like to ask about "${product.name}" (${product.categoryLabel || product.category}). Is it available?`;
+function absoluteUrl(src) {
+  if (!src) return "";
+  try { return new URL(src, location.href).href; } catch (e) { return src; }
+}
+
+function waLinkForProduct(product, photoUrl) {
+  const label = product.categoryLabel || categoryLabel(product.category);
+  let msg = `Hi Nayra Beauty! I'd like to ask about "${product.name}" (${label}). Is it available, and what's the price?`;
+  if (photoUrl) msg += `\n\nPhoto: ${absoluteUrl(photoUrl)}`;
   return waLink(msg);
 }
 
-function waLinkForReserve(product) {
-  const msg = `Hi Nayra Beauty! I'd like to reserve "${product.name}" (${product.categoryLabel || product.category}). Could you hold it for me?`;
+function waLinkForReserve(product, photoUrl) {
+  const label = product.categoryLabel || categoryLabel(product.category);
+  let msg = `Hi Nayra Beauty! I'd like to reserve "${product.name}" (${label}). Could you hold it for me?`;
+  if (photoUrl) msg += `\n\nPhoto: ${absoluteUrl(photoUrl)}`;
   return waLink(msg);
+}
+
+function mapsEmbedSrc() {
+  if (STORE.mapsEmbedUrl) return STORE.mapsEmbedUrl;
+  return `https://www.google.com/maps?q=${encodeURIComponent(STORE.address + ", " + STORE.city)}&output=embed`;
 }
