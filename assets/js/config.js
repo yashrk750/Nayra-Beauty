@@ -34,9 +34,10 @@ const STORE = {
     { label: "Sale items", text: "Items marked as an offer are final sale unless faulty." },
     { label: "Custom sets", text: "Bangle sets resized or made to a custom colour combination cannot be exchanged." },
   ],
-  /* Optional. After you deploy apps-script/Code.gs, paste the web app URL here. It is used before the CSV link. */
+  /* Optional backup. The published CSV below is what the site reads first. */
   catalogueJsonUrl: "https://script.google.com/macros/s/AKfycbw8Ag3BoGRoD5dRyxBLJyT5YOKG8Ewb9rbFqGVddx5xBI29_39R9SV00AGMRfjey4Un/exec",
-  catalogueSheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ0IlGifk94OidOkB6CwDXt5rjCGu3ODoDkkmT51OLCIv0HfKknQmsLT4BVxDMWlYOO05dwV1woAM9k/pub?output=csv",
+  /* Live sheet export. The old "publish to the web" link was keeping an older copy of the photos. */
+  catalogueSheetCsvUrl: "https://docs.google.com/spreadsheets/d/1k0NqmwBr2Q-lW2UANtf0J51CQFW3ZBYmXwSx1k_NY9c/gviz/tq?tqx=out:csv&gid=1027931925",
   catalogueCacheMinutes: 5,
 };
 
