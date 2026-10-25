@@ -396,7 +396,48 @@ function renderAdminStats(data, rangeKey) {
     ${data.error ? `<p class="stat-note">${escapeHtml(data.error)}</p>` : ""}`;
 }
 
-function initAdmin() {
+function sha256Text(input) {
+  const k = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  const bytes = Array.from(new TextEncoder().encode(input));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while ((bytes.length % 64) !== 56) bytes.push(0);
+  const hi = Math.floor(bitLen / 0x100000000);
+  const lo = bitLen >>> 0;
+  for (let i = 3; i >= 0; i -= 1) bytes.push((hi >>> (i * 8)) & 0xff);
+  for (let i = 3; i >= 0; i -= 1) bytes.push((lo >>> (i * 8)) & 0xff);
+  let h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+  for (let i = 0; i < bytes.length; i += 64) {
+    const w = new Array(64);
+    for (let t = 0; t < 16; t += 1) {
+      w[t] = ((bytes[i + t * 4] << 24) | (bytes[i + t * 4 + 1] << 16) | (bytes[i + t * 4 + 2] << 8) | bytes[i + t * 4 + 3]) >>> 0;
+    }
+    for (let t = 16; t < 64; t += 1) {
+      const s0 = (rotr(7, w[t - 15]) ^ rotr(18, w[t - 15]) ^ (w[t - 15] >>> 3)) >>> 0;
+      const s1 = (rotr(17, w[t - 2]) ^ rotr(19, w[t - 2]) ^ (w[t - 2] >>> 10)) >>> 0;
+      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let t = 0; t < 64; t += 1) {
+      const s1 = (rotr(6, e) ^ rotr(11, e) ^ rotr(25, e)) >>> 0;
+      const ch = ((e & f) ^ (~e & g)) >>> 0;
+      const temp1 = (hh + s1 + ch + k[t] + w[t]) >>> 0;
+      const s0 = (rotr(2, a) ^ rotr(13, a) ^ rotr(22, a)) >>> 0;
+      const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+      const temp2 = (s0 + maj) >>> 0;
+      hh = g; g = f; f = e; e = (d + temp1) >>> 0; d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    h = [h[0] + a, h[1] + b, h[2] + c, h[3] + d, h[4] + e, h[5] + f, h[6] + g, h[7] + hh].map((x) => x >>> 0);
+  }
+  return h.map((x) => x.toString(16).padStart(8, "0")).join("");
+}
+
+const ADMIN_ID_HASH = "775978ba27ed05ecdd7d28748cb87e14d6fb52a5c485f0ce9c3241d8982c2d52";
+const ADMIN_PASS_HASH = "320978631d91e477a1efc1c5e35f8f5e9282d86d873ff3ca755a0d1665e4320f";
+const ADMIN_SESSION_HASH = "04619f804fe45ea97917d90b9afaad214f04909ca38c552e474c5906bcce28e1";
+
+function startAdminStats() {
   const root = document.getElementById("adminStats");
   if (!root || !STORE.catalogueJsonUrl) {
     renderAdminStats(null, "today");
@@ -412,10 +453,48 @@ function initAdmin() {
     rangeKey = button.dataset.range;
     draw();
   });
-  fetch(`${STORE.catalogueJsonUrl}${join}page=stats&t=${Date.now()}`, { cache: "no-store" })
+  fetch(`${STORE.catalogueJsonUrl}${join}page=stats&key=${ADMIN_SESSION_HASH}&t=${Date.now()}`, { cache: "no-store" })
     .then((res) => res.json())
     .then((data) => { report = data; draw(); })
     .catch(() => { report = null; draw(); });
+}
+
+function initAdmin() {
+  const form = document.getElementById("adminLoginForm");
+  const login = document.getElementById("adminLogin");
+  const privateBlock = document.getElementById("adminPrivate");
+  const error = document.getElementById("adminError");
+  const unlock = () => {
+    if (login) login.hidden = true;
+    if (privateBlock) privateBlock.hidden = false;
+    startAdminStats();
+  };
+  document.getElementById("adminLogout")?.addEventListener("click", () => {
+    try { sessionStorage.removeItem("nayra_admin"); } catch (e) { /* ignore */ }
+    location.reload();
+  });
+  try {
+    if (sessionStorage.getItem("nayra_admin") === ADMIN_SESSION_HASH) {
+      unlock();
+      return;
+    }
+  } catch (e) { /* ask for the id and password */ }
+  if (!form) return;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const id = String(new FormData(form).get("id") || "").trim();
+    const password = String(new FormData(form).get("password") || "");
+    const idHash = sha256Text(id);
+    const passHash = sha256Text(password);
+    if (idHash !== ADMIN_ID_HASH || passHash !== ADMIN_PASS_HASH || sha256Text(`${id}\n${password}`) !== ADMIN_SESSION_HASH) {
+      if (error) error.textContent = "That id or password is not right.";
+      return;
+    }
+    try { sessionStorage.setItem("nayra_admin", ADMIN_SESSION_HASH); } catch (e) { /* this tab still opens */ }
+    form.reset();
+    if (error) error.textContent = "";
+    unlock();
+  });
 }
 
 const PAGE_INIT = {

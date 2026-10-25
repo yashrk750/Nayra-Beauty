@@ -649,6 +649,9 @@ function doGet(e) {
     return json({ ok: true });
   }
   if (page === "stats") {
+    if (String((e.parameter && e.parameter.key) || "") !== "04619f804fe45ea97917d90b9afaad214f04909ca38c552e474c5906bcce28e1") {
+      return json({ stats: false, error: "Sign in required." });
+    }
     try { return json(readShopStats()); } catch (err) {
       return json({ stats: true, error: "The counts could not be read." });
     }

@@ -445,6 +445,17 @@ dialog.lightbox::backdrop { background: rgba(16, 35, 63, 0.88); }
 .stat-table th { color: var(--muted); font-weight: 600; }
 .admin-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 .stat-note { margin-top: 12px; }
+.admin-login { max-width: 28rem; }
+.admin-login h1 { font-size: 2.2rem; margin: 0 0 8px; }
+.admin-login label { display: block; font-weight: 600; margin: 14px 0 6px; }
+.admin-login input {
+  width: 100%; font: inherit; font-size: 16px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--ink);
+}
+.admin-login .btn { margin-top: 16px; }
+.admin-error { min-height: 1.4em; margin: 12px 0 0; color: #8A2E2E; }
+#adminLogout { margin-top: 14px; }
+#adminPrivate[hidden], #adminLogin[hidden] { display: none; }
 @media (max-width: 980px) {
   .stat-grid { grid-template-columns: 1fr 1fr; }
   .day-bars { overflow-x: auto; }
