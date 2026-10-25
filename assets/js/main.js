@@ -140,6 +140,40 @@ function setHref(id, value) {
   if (el) el.href = value;
 }
 
+function startHeroMotion(frame) {
+  if (!frame || frame.dataset.motion === "1") return;
+  frame.dataset.motion = "1";
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  window.setInterval(() => {
+    frame.querySelectorAll("[data-hero-track]").forEach((track) => {
+      const images = track.querySelectorAll("img");
+      const width = track.clientWidth;
+      if (images.length < 2 || !width) return;
+      const index = Math.round(track.scrollLeft / width);
+      const next = (index + 1) % images.length;
+      track.scrollTo({ left: next * width, behavior: "smooth" });
+    });
+  }, 1500);
+}
+
+function renderHeroPhotos(items) {
+  const el = document.getElementById("heroPhotos");
+  if (!el || typeof CATEGORIES === "undefined") return;
+  const picks = CATEGORIES.slice(0, 3);
+  el.innerHTML = picks.map((category) => {
+    const fromProducts = (items || [])
+      .filter((product) => product.category === category.slug)
+      .flatMap((product) => productImageList(product));
+    const images = [...new Set([...(categoryImageList(category) || []), ...fromProducts])].filter(Boolean).slice(0, 6);
+    if (!images.length) return `<span class="hero-fallback">${escapeHtml(category.label)}</span>`;
+    const slides = images.map((src, index) => (
+      `<img src="${escapeHtml(src)}" alt="${escapeHtml(category.label)}" ${index === 0 ? "loading=\"eager\"" : "loading=\"lazy\""} decoding="async">`
+    )).join("");
+    return `<div class="hero-slide"><div class="hero-track" data-hero-track>${slides}</div></div>`;
+  }).join("");
+  startHeroMotion(el);
+}
+
 function initHome() {
   setText("heroHeading", STORE.tagline);
   setHref("heroWa", waLink("Hi Nayra Beauty! I'd love to know what's new in store."));
@@ -150,7 +184,11 @@ function initHome() {
   setHref("dirLink", STORE.mapsUrl);
   setHref("bandWa", waLink("Hi Nayra Beauty! I'd love to know what's new in store."));
   renderCategoryTiles("catTiles");
-  loadCatalogue().then(() => renderCategoryTiles("catTiles"));
+  renderHeroPhotos();
+  loadCatalogue().then((result) => {
+    renderCategoryTiles("catTiles");
+    renderHeroPhotos(result && result.items);
+  });
   renderFeatured("seasonal", { tag: "seasonal", category: "seasonal", limit: 4 });
   renderFeatured("newArrivals", { tag: "new", limit: 4 });
   renderFeatured("offers", { tag: "offer", limit: 4 });
