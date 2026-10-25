@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contact & WhatsApp — Nayra Beauty</title>
+<meta name="description" content="Reach Nayra Beauty on WhatsApp, phone, or in person. Ask about availability, reserve an item, or get directions.">
+<link rel="icon" href="assets/img/logo.jpg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="contact">
+
+<header class="site-header" id="site-header"></header>
+
+<main>
+  <section class="page-hero">
+    <div class="container">
+      <p class="breadcrumb"><a href="index.html">Home</a> / Contact</p>
+      <h1>The fastest way to reach us is WhatsApp.</h1>
+      <p>Ask about a specific piece, check what's currently on the shelf, or have something set aside before you visit.</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:12px">
+    <div class="container contact-grid">
+      <div class="contact-card">
+        <h3>Quick actions</h3>
+        <div class="hero-actions" style="flex-direction:column; align-items:stretch;">
+          <a class="btn btn-whatsapp btn-block" id="askWa" target="_blank" rel="noopener">Ask on WhatsApp</a>
+          <a class="btn btn-outline btn-block" id="callBtn">Call the store</a>
+          <a class="btn btn-outline btn-block" id="dirBtn" target="_blank" rel="noopener">Get directions</a>
+        </div>
+      </div>
+
+      <div class="contact-card">
+        <h3>All the details</h3>
+        <ul class="contact-list">
+          <li><span class="k">WhatsApp</span><span id="cPhone1"></span></li>
+          <li><span class="k">Phone</span><span id="cPhone2"></span></li>
+          <li><span class="k">Email</span><span id="cEmail"></span></li>
+          <li><span class="k">Address</span><span id="cAddress"></span></li>
+          <li><span class="k">Instagram</span><span><a id="cInsta" target="_blank" rel="noopener">Follow us</a></span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="container">
+      <div class="note-box">
+        Prefer to write instead? Send a message with the item name (or a photo), and whether you'd like to check availability, reserve it, or ask about delivery — we'll take it from there.
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="site-footer"></footer>
+<div id="wa-float"></div>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/main.js"></script>
+<script>
+  document.getElementById("askWa").href = waLink("Hi Nayra Beauty! I have a question.");
+  document.getElementById("callBtn").href = `tel:${STORE.callNumber}`;
+  document.getElementById("dirBtn").href = STORE.mapsUrl;
+  document.getElementById("cPhone1").textContent = STORE.phoneDisplay;
+  document.getElementById("cPhone2").textContent = STORE.phoneDisplay;
+  document.getElementById("cEmail").textContent = STORE.email;
+  document.getElementById("cAddress").textContent = STORE.address;
+  document.getElementById("cInsta").href = STORE.instagram;
+</script>
+</body>
+</html>

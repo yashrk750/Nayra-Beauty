@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="pageTitle">Categories — Nayra Beauty</title>
+<meta name="description" content="Browse Nayra Beauty's catalogue — bangles, purses & bags, imitation jewellery, cosmetics, hair accessories, gift items and seasonal products.">
+<link rel="icon" href="assets/img/logo.jpg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="categories">
+
+<header class="site-header" id="site-header"></header>
+
+<main>
+  <section class="page-hero">
+    <div class="container">
+      <p class="breadcrumb"><a href="index.html">Home</a> / Categories</p>
+      <h1 id="catHeading">All Products</h1>
+      <p id="catBlurb">Every counter in the shop, in one scrollable catalogue. Availability is shown as a general label, not an exact count — message us on WhatsApp to confirm before you make a special trip.</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:20px">
+    <div class="container">
+      <div class="filters" id="filterBar"></div>
+      <div class="search-row">
+        <input type="search" id="searchInput" placeholder="Search the catalogue, e.g. &quot;bangle&quot; or &quot;clutch&quot;">
+        <span class="chip" id="resultCount" style="background:var(--blush); border-color:transparent; color:var(--rani-dark);"></span>
+      </div>
+      <div class="product-grid" id="productGrid"></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="container">
+      <div class="note-box">
+        Don't see what you're picturing? Colours, sets and quantities change often — send us a photo or description on WhatsApp and we'll check the shelf for you.
+        <a class="btn btn-whatsapp btn-sm" style="margin-left:12px" target="_blank" rel="noopener" id="noteWa">Ask on WhatsApp</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer" id="site-footer"></footer>
+<div id="wa-float"></div>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/main.js"></script>
+<script src="assets/js/catalogue.js"></script>
+<script>
+  document.getElementById("noteWa").href = waLink("Hi Nayra Beauty! I'm looking for something that might not be on the site — can you check for me?");
+
+  const params = new URLSearchParams(location.search);
+  const slug = params.get("cat");
+  const tag = params.get("tag");
+  const cat = CATEGORIES.find((c) => c.slug === slug);
+  if (cat) {
+    document.getElementById("pageTitle").textContent = `${cat.label} — Nayra Beauty`;
+    document.getElementById("catHeading").textContent = cat.label;
+    document.getElementById("catBlurb").textContent = `${cat.blurb} Availability is shown as a general label — message us on WhatsApp to confirm before a special trip.`;
+  } else if (tag) {
+    const titles = { new: "New Arrivals", offer: "Current Offers", seasonal: "Seasonal Products" };
+    document.getElementById("pageTitle").textContent = `${titles[tag] || "Products"} — Nayra Beauty`;
+    document.getElementById("catHeading").textContent = titles[tag] || "Products";
+  }
+
+  initCatalogueGrid({
+    gridId: "productGrid",
+    filterBarId: "filterBar",
+    searchId: "searchInput",
+    resultCountId: "resultCount",
+  });
+</script>
+</body>
+</html>
