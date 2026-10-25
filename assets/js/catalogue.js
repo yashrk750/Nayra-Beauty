@@ -31,6 +31,7 @@ function productRecord(product) {
     name: product.name || "",
     category: product.category || "",
     availability: product.availability || "ask",
+    note: product.note || "",
   }));
 }
 
@@ -166,7 +167,7 @@ function bindHoverPreview(card) {
       if (total < 2 || !width) return;
       const next = (slideIndex(track) + 1) % total;
       track.scrollTo({ left: next * width, behavior: scrollBehavior() });
-    }, 2000);
+    }, 1500);
   });
   card.addEventListener("mouseleave", stop);
 }
@@ -199,12 +200,14 @@ function productCardHtml(product) {
         </div>
       </div>
       <div class="product-body">
-        <p class="product-cat">${escapeHtml(categoryLabel(product.category))}</p>
-        <h3>${escapeHtml(product.name)}</h3>
-        <div class="product-meta">
-          <span class="badge ${availability.className}">${escapeHtml(availability.label)}</span>
+        <div class="product-details" role="button" tabindex="0" aria-label="View photos of ${escapeHtml(product.name)}">
+          <p class="product-cat">${escapeHtml(categoryLabel(product.category))}</p>
+          <h3>${escapeHtml(product.name)}</h3>
+          <div class="product-meta">
+            <span class="badge ${availability.className}">${escapeHtml(availability.label)}</span>
+          </div>
+          ${product.note ? `<p class="product-note">${escapeHtml(product.note)}</p>` : ""}
         </div>
-        ${product.note ? `<p class="product-note">${escapeHtml(product.note)}</p>` : ""}
         <div class="product-actions">
           <a class="btn btn-whatsapp btn-sm" data-intent="ask" target="_blank" rel="noopener" href="${escapeHtml(askHref)}">Ask on WhatsApp</a>
           <a class="btn btn-outline btn-sm" data-intent="reserve" target="_blank" rel="noopener" href="${escapeHtml(reserveHref)}">Reserve</a>
@@ -390,6 +393,7 @@ function ensureLightbox() {
         <h3 id="lightboxTitle"></h3>
         <span class="badge" id="lightboxBadge"></span>
       </div>
+      <p class="lightbox-note" id="lightboxNote" hidden></p>
       <p class="lightbox-hint" id="lightboxHint"></p>
       <div class="lightbox-dots" id="lightboxDots" aria-hidden="true"></div>
       <div class="lightbox-actions">
@@ -399,6 +403,10 @@ function ensureLightbox() {
     </div>`;
   document.body.appendChild(dialog);
   dialog.querySelector(".lightbox-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target.closest(".lightbox-stage, .lightbox-footer")) return;
+    dialog.close();
+  });
   dialog.querySelector(".is-prev").addEventListener("click", () => lightboxShow(lightboxState.index - 1));
   dialog.querySelector(".is-next").addEventListener("click", () => lightboxShow(lightboxState.index + 1));
   dialog.addEventListener("keydown", (event) => {
@@ -422,6 +430,9 @@ function openLightbox(product, images, startIndex) {
   const dialog = ensureLightbox();
   lightboxState = { images, index: startIndex || 0, product };
   document.getElementById("lightboxTitle").textContent = product.name;
+  const note = document.getElementById("lightboxNote");
+  note.textContent = product.note || "";
+  note.hidden = !product.note;
   const availability = AVAILABILITY[product.availability] || AVAILABILITY.ask;
   const badge = document.getElementById("lightboxBadge");
   badge.textContent = availability.label;
@@ -469,7 +480,22 @@ document.addEventListener("click", (event) => {
     track.scrollBy({ left: direction * track.clientWidth, behavior: scrollBehavior() });
     return;
   }
+  const opener = event.target.closest(".product-details");
+  if (opener) {
+    const fromDetails = opener.closest(".product-card")?.querySelector("[data-gallery]");
+    if (fromDetails) openFromTrack(fromDetails);
+    return;
+  }
   const track = event.target.closest("[data-gallery]");
   if (!track) return;
   openFromTrack(track);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const opener = event.target.closest(".product-details");
+  if (!opener || event.target !== opener) return;
+  event.preventDefault();
+  const track = opener.closest(".product-card")?.querySelector("[data-gallery]");
+  if (track) openFromTrack(track);
 });
