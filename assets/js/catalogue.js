@@ -143,8 +143,37 @@ function bindGallery(track) {
   refreshGallery(track);
 }
 
+function bindHoverPreview(card) {
+  if (!card || card.dataset.previewBound === "1") return;
+  card.dataset.previewBound = "1";
+  let timer = 0;
+  const stop = () => {
+    if (!timer) return;
+    window.clearInterval(timer);
+    timer = 0;
+  };
+  card.addEventListener("mouseenter", () => {
+    stop();
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const track = card.querySelector("[data-gallery]");
+    if (!track) return;
+    const count = () => track.querySelectorAll("img").length;
+    if (count() < 2) return;
+    timer = window.setInterval(() => {
+      const total = count();
+      const width = track.clientWidth;
+      if (total < 2 || !width) return;
+      const next = (slideIndex(track) + 1) % total;
+      track.scrollTo({ left: next * width, behavior: scrollBehavior() });
+    }, 2000);
+  });
+  card.addEventListener("mouseleave", stop);
+}
+
 function hydrateGalleries(scope) {
   scope.querySelectorAll("[data-gallery]").forEach(bindGallery);
+  scope.querySelectorAll(".product-card, .cat-card").forEach(bindHoverPreview);
   scope.querySelectorAll("img.cover").forEach((img) => {
     img.addEventListener("error", () => img.remove());
   });

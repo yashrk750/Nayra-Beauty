@@ -136,8 +136,9 @@ button, input { font-family: inherit; }
 .section-head p { color: var(--muted); margin: 0; max-width: 46ch; }
 
 .cat-grid, .product-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-.cat-card { overflow: hidden; display: flex; flex-direction: column; border-radius: var(--radius); transition: transform 0.2s ease, box-shadow 0.2s ease; }
-.cat-card:hover, .product-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.cat-card { overflow: hidden; display: flex; flex-direction: column; border-radius: var(--radius); position: relative; transition: transform 0.22s ease, box-shadow 0.22s ease; }
+.product-card { overflow: hidden; border-radius: var(--radius); display: flex; flex-direction: column; position: relative; transition: transform 0.22s ease, box-shadow 0.22s ease; }
+.cat-card:hover, .product-card:hover { transform: translateY(-4px) scale(1.045); box-shadow: var(--shadow); z-index: 2; }
 .cat-photo, .product-media { aspect-ratio: 4 / 3; background: var(--navy); position: relative; overflow: hidden; }
 .cat-photo .fallback, .product-media .fallback, .gallery .fallback {
   position: absolute; inset: 0; display: grid; place-items: center;
@@ -150,7 +151,6 @@ button, input { font-family: inherit; }
 .cat-card .go { margin-top: auto; font-size: 0.82rem; font-weight: 700; color: var(--navy-mid); }
 .cat-card .go::after { content: " →"; }
 
-.product-card { overflow: hidden; border-radius: var(--radius); display: flex; flex-direction: column; }
 .product-cat { margin: 0; color: var(--gold); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .product-tag {
   position: absolute; top: 10px; left: 10px; z-index: 4;
@@ -421,7 +421,7 @@ dialog.lightbox::backdrop { background: rgba(16, 35, 63, 0.88); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  .cat-card:hover { transform: none; }
+  .cat-card:hover, .product-card:hover { transform: none; }
 }
 
 .stat-switch { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
