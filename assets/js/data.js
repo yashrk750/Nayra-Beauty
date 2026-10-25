@@ -6,7 +6,7 @@
    The site does not guess local filenames.
    ============================================================ */
 
-const CATEGORIES = [
+const BASE_CATEGORIES = [
   { slug: "purses-bags", label: "Purses & Bags", icon: "bag", blurb: "Everyday totes to evening clutches." },
   { slug: "bangles", label: "Bangles", icon: "ring", blurb: "Glass, metal and stone-work sets." },
   { slug: "imitation-jewellery", label: "Imitation Jewellery", icon: "ring", blurb: "Necklace sets, earrings, rings." },
@@ -15,6 +15,8 @@ const CATEGORIES = [
   { slug: "gift-items", label: "Gift Items", icon: "dot", blurb: "Small things worth wrapping up." },
   { slug: "seasonal", label: "Seasonal Products", icon: "bag", blurb: "Festive edits that come and go." },
 ];
+
+const CATEGORIES = BASE_CATEGORIES.map((category) => ({ ...category }));
 
 const AVAILABILITY = {
   available: { label: "Available", className: "badge-available" },
@@ -26,8 +28,56 @@ const AVAILABILITY = {
 const ALLOWED_CATEGORIES = new Set(CATEGORIES.map((c) => c.slug));
 
 function categoryLabel(slug) {
-  const c = CATEGORIES.find((item) => item.slug === slug);
-  return c ? c.label : slug;
+  const current = CATEGORIES.find((item) => item.slug === slug);
+  if (current) return current.label;
+  const base = BASE_CATEGORIES.find((item) => item.slug === slug);
+  return base ? base.label : slug;
+}
+
+function slugifyCategory(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  const lower = text.toLowerCase();
+  const bySlug = BASE_CATEGORIES.find((item) => item.slug === lower);
+  if (bySlug) return bySlug.slug;
+  const byLabel = BASE_CATEGORIES.find((item) => item.label.toLowerCase() === lower);
+  if (byLabel) return byLabel.slug;
+  return lower.replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "category";
+}
+
+function labelForCategory(raw, slug) {
+  const text = String(raw || "").trim();
+  const base = BASE_CATEGORIES.find((item) => item.slug === slug);
+  if (base && text.toLowerCase() === slug) return base.label;
+  return text || (base ? base.label : slug);
+}
+
+function syncCategoriesFromRows(rows) {
+  const bySlug = new Map();
+  (rows || []).forEach((row) => {
+    const slug = slugifyCategory(row.category);
+    if (!slug || bySlug.has(slug)) return;
+    const base = BASE_CATEGORIES.find((item) => item.slug === slug);
+    const previous = CATEGORIES.find((item) => item.slug === slug);
+    bySlug.set(slug, {
+      slug,
+      label: row.categoryLabel || labelForCategory(row.category, slug),
+      icon: (previous && previous.icon) || (base && base.icon) || "dot",
+      blurb: (base && base.blurb) || "",
+      image: (previous && previous.image) || "",
+    });
+  });
+  if (!bySlug.size) return;
+  const ordered = [];
+  BASE_CATEGORIES.forEach((item) => {
+    if (bySlug.has(item.slug)) ordered.push(bySlug.get(item.slug));
+  });
+  bySlug.forEach((item, slug) => {
+    if (!BASE_CATEGORIES.some((base) => base.slug === slug)) ordered.push(item);
+  });
+  CATEGORIES.splice(0, CATEGORIES.length, ...ordered);
+  ALLOWED_CATEGORIES.clear();
+  CATEGORIES.forEach((item) => ALLOWED_CATEGORIES.add(item.slug));
 }
 
 function escapeHtml(value) {
@@ -156,8 +206,11 @@ function normalizeItem(row) {
     item[key] = String(row[key] ?? "").trim();
   });
   if (!AVAILABILITY[item.availability]) item.availability = "ask";
-  if (item.category && !ALLOWED_CATEGORIES.has(item.category)) {
-    console.warn(`Unknown category "${item.category}" on ${item.id || item.name}. It will only appear under All Products until the category slug is corrected.`);
+  const rawCategory = item.category;
+  const slug = slugifyCategory(rawCategory);
+  if (slug) {
+    item.category = slug;
+    item.categoryLabel = item.categoryLabel || labelForCategory(rawCategory, slug);
   }
   return item;
 }
@@ -166,7 +219,7 @@ function rowsLookValid(rows) {
   return rows.some((row) => row.name && (row.category || row.id));
 }
 
-const CACHE_KEY = "nayra_catalogue_cache_v6";
+const CACHE_KEY = "nayra_catalogue_cache_v7";
 
 function catalogueSourceId() {
   return `${STORE.catalogueJsonUrl || ""}|${STORE.catalogueSheetCsvUrl || ""}`;
@@ -180,6 +233,7 @@ function readCatalogueCache() {
     const maxAge = (Number(STORE.catalogueCacheMinutes) || 5) * 60 * 1000;
     if (!parsed || parsed.source !== catalogueSourceId() || !Array.isArray(parsed.rows) || !parsed.rows.length) return null;
     if (Date.now() - parsed.savedAt > maxAge) return null;
+    syncCategoriesFromRows(parsed.rows.map(normalizeItem));
     applyCategoryCovers(parsed.covers);
     return parsed.rows;
   } catch (e) {
@@ -275,9 +329,10 @@ async function loadCatalogueOnce() {
         })
       : Promise.resolve({ rows: [], covers: {} }),
   ]);
-  applyCategoryCovers(jsonFeed.covers);
   const rows = csvRows.length ? mergeCataloguePhotos(csvRows, jsonFeed.rows) : jsonFeed.rows;
   if (rows.length) {
+    syncCategoriesFromRows(rows);
+    applyCategoryCovers(jsonFeed.covers);
     writeCatalogueCache(rows, jsonFeed.covers);
     return { items: rows, status: "live" };
   }

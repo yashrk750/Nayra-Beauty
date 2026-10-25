@@ -16,6 +16,9 @@
  * set it as that category's cover. One photo is saved at a time so the script
  * does not run past Google's time limit.
  *
+ * Visit counts for admin.html are stored in hidden sheets on this spreadsheet.
+ * The admin page is not linked from the shop menu.
+ *
  * A pasted https or Drive share link in the photos cell is also used.
  *
  * PHOTO_FOLDER_ID is the id in the folder URL, after /folders/.
@@ -141,6 +144,29 @@ function samePhoto(a, b) {
   return !!(left && left === right);
 }
 
+function categorySlug(value) {
+  var text = String(value || "").trim();
+  if (!text) return "";
+  var lower = text.toLowerCase();
+  if (ALLOWED_CATEGORIES.indexOf(lower) !== -1) return lower;
+  var keys = Object.keys(CATEGORY_LABELS);
+  for (var i = 0; i < keys.length; i++) {
+    if (String(CATEGORY_LABELS[keys[i]] || "").toLowerCase() === lower) return keys[i];
+  }
+  var slug = lower.replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return slug || "category";
+}
+
+function categoryLabelFor(slug, raw) {
+  var text = String(raw || "").trim();
+  if (CATEGORY_LABELS[slug] && text.toLowerCase() === slug) return CATEGORY_LABELS[slug];
+  return text || CATEGORY_LABELS[slug] || slug;
+}
+
+function isCategorySlug(slug) {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(slug || ""));
+}
+
 function readCovers() {
   var raw = PropertiesService.getScriptProperties().getProperty("CATEGORY_COVERS") || "{}";
   var covers = {};
@@ -148,7 +174,7 @@ function readCovers() {
   var clean = {};
   Object.keys(covers).forEach(function (slug) {
     var url = String(covers[slug] || "").trim();
-    if (ALLOWED_CATEGORIES.indexOf(slug) !== -1 && /^https?:\/\//i.test(url)) clean[slug] = url;
+    if (isCategorySlug(slug) && /^https?:\/\//i.test(url)) clean[slug] = url;
   });
   return clean;
 }
@@ -176,21 +202,45 @@ function listProducts() {
     var id = String(row[idCol] || "").trim();
     var name = String(row[nameCol] || "").trim();
     if (!id || !name) return;
+    var rawCategory = categoryCol === -1 ? "" : String(row[categoryCol] || "").trim();
     products.push({
       id: id,
       name: name,
-      category: categoryCol === -1 ? "" : String(row[categoryCol] || "").trim(),
+      category: categorySlug(rawCategory),
+      categoryLabel: categoryLabelFor(categorySlug(rawCategory), rawCategory),
       photos: photoCol === -1 ? [] : splitPhotoLinks(row[photoCol]),
     });
   });
   return products;
 }
 
-function getUploadData() {
-  var categories = ALLOWED_CATEGORIES.map(function (slug) {
-    return { slug: slug, label: CATEGORY_LABELS[slug] || slug };
+function listCategories(products) {
+  var seen = {};
+  var extras = [];
+  (products || []).forEach(function (product) {
+    var slug = product.category;
+    if (!slug || seen[slug]) return;
+    seen[slug] = product.categoryLabel || categoryLabelFor(slug, slug);
+    if (ALLOWED_CATEGORIES.indexOf(slug) === -1) extras.push(slug);
   });
-  return { categories: categories, covers: readCovers(), products: listProducts() };
+  var ordered = [];
+  ALLOWED_CATEGORIES.forEach(function (slug) {
+    if (seen[slug]) ordered.push({ slug: slug, label: seen[slug] });
+  });
+  extras.forEach(function (slug) {
+    ordered.push({ slug: slug, label: seen[slug] });
+  });
+  if (!ordered.length) {
+    return ALLOWED_CATEGORIES.map(function (slug) {
+      return { slug: slug, label: CATEGORY_LABELS[slug] || slug };
+    });
+  }
+  return ordered;
+}
+
+function getUploadData() {
+  var products = listProducts();
+  return { categories: listCategories(products), covers: readCovers(), products: products };
 }
 
 function photoFolder() {
@@ -240,9 +290,9 @@ function deleteProductPhoto(productId, url) {
 }
 
 function setCategoryCover(category, url) {
-  category = String(category || "").trim();
+  category = categorySlug(category);
   url = String(url || "").trim();
-  if (ALLOWED_CATEGORIES.indexOf(category) === -1) throw new Error("Choose a category.");
+  if (!isCategorySlug(category)) throw new Error("Choose a category.");
   if (!/^https?:\/\//i.test(url)) throw new Error("Choose a photo to use as the cover.");
   var covers = readCovers();
   covers[category] = url;
@@ -401,8 +451,208 @@ function appendPhotosToRow(productId, urls) {
   }
 }
 
+var STAT_KEYS = ["views", "checks", "visitors", "contacted", "whatsapp", "calls", "directions", "asks", "reserves", "instagram"];
+
+function shopToday() {
+  return Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+}
+
+function shiftShopDate(iso, days) {
+  var parts = String(iso || "").split("-");
+  var date = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+  date.setUTCDate(date.getUTCDate() + days);
+  return Utilities.formatDate(date, "UTC", "yyyy-MM-dd");
+}
+
+function ensureHiddenSheet(name, headers) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    sheet.appendRow(headers);
+    try { sheet.hideSheet(); } catch (err) { /* the catalogue sheet stays visible */ }
+  }
+  return sheet;
+}
+
+function blankStatRow() {
+  var row = { date: "" };
+  STAT_KEYS.forEach(function (key) { row[key] = 0; });
+  return row;
+}
+
+function bumpCell(sheet, row, col) {
+  var cell = sheet.getRange(row, col);
+  cell.setValue((Number(cell.getValue()) || 0) + 1);
+}
+
+function statsRowFor(sheet, date) {
+  var last = sheet.getLastRow();
+  if (last < 1) {
+    sheet.appendRow(["date"].concat(STAT_KEYS));
+    last = 1;
+  }
+  if (last >= 2) {
+    var found = sheet.getRange(2, 1, last - 1, 1).createTextFinder(date).matchEntireCell(true).findNext();
+    if (found) return found.getRow();
+  }
+  var zeros = [];
+  STAT_KEYS.forEach(function () { zeros.push(0); });
+  sheet.appendRow([date].concat(zeros));
+  return sheet.getLastRow();
+}
+
+function notePerson(id, contacted, stats, statsRow) {
+  var cache = CacheService.getScriptCache();
+  var key = "p:" + id;
+  var known = "";
+  try { known = cache.get(key) || ""; } catch (err) { known = ""; }
+  if (known === "c" || (known === "1" && !contacted)) return;
+  var people = ensureHiddenSheet("Site people", ["id", "firstSeen", "contacted"]);
+  var last = people.getLastRow();
+  var found = null;
+  if (last >= 2) {
+    found = people.getRange(2, 1, last - 1, 1).createTextFinder(id).matchEntireCell(true).findNext();
+  }
+  if (!found) {
+    people.appendRow([id, new Date(), contacted ? 1 : 0]);
+    bumpCell(stats, statsRow, 4);
+    if (contacted) bumpCell(stats, statsRow, 5);
+    try { cache.put(key, contacted ? "c" : "1", 21600); } catch (err) {}
+    return;
+  }
+  var mark = String(people.getRange(found.getRow(), 3).getValue()) === "1";
+  if (contacted && !mark) {
+    people.getRange(found.getRow(), 3).setValue(1);
+    bumpCell(stats, statsRow, 5);
+    mark = true;
+  }
+  try { cache.put(key, mark ? "c" : "1", 21600); } catch (err) {}
+}
+
+function bumpPage(date, page) {
+  var allowed = { home: 1, categories: 1, about: 1, contact: 1, location: 1, delivery: 1 };
+  if (!allowed[page]) return;
+  var sheet = ensureHiddenSheet("Site pages", ["date", "page", "count"]);
+  var last = sheet.getLastRow();
+  if (last >= 2) {
+    var dates = sheet.getRange(2, 1, last - 1, 2).getValues();
+    for (var i = 0; i < dates.length; i++) {
+      if (String(dates[i][0]) === date && String(dates[i][1]) === page) {
+        bumpCell(sheet, i + 2, 3);
+        return;
+      }
+    }
+  }
+  sheet.appendRow([date, page, 1]);
+}
+
+function recordTrack(params) {
+  var event = String(params.event || "");
+  var columns = { view: 2, check: 3, whatsapp: 6, call: 7, directions: 8, ask: 9, reserve: 10, instagram: 11 };
+  if (!columns[event]) return;
+  var id = String(params.vid || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 40);
+  var page = String(params.p || "").replace(/[^a-z-]/g, "").slice(0, 24);
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(4000)) return;
+  try {
+    var today = shopToday();
+    var stats = ensureHiddenSheet("Site stats", ["date"].concat(STAT_KEYS));
+    var row = statsRowFor(stats, today);
+    bumpCell(stats, row, columns[event]);
+    if (event === "view") {
+      if (id) notePerson(id, false, stats, row);
+      bumpPage(today, page);
+    }
+    if (id && (event === "whatsapp" || event === "call" || event === "ask" || event === "reserve")) {
+      notePerson(id, true, stats, row);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function readStatRows() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Site stats");
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 1 + STAT_KEYS.length).getValues().map(function (row) {
+    var item = blankStatRow();
+    item.date = String(row[0] || "");
+    STAT_KEYS.forEach(function (key, index) { item[key] = Number(row[index + 1]) || 0; });
+    return item;
+  }).filter(function (item) { return item.date; });
+}
+
+function sumStatRows(rows) {
+  var total = blankStatRow();
+  rows.forEach(function (row) {
+    STAT_KEYS.forEach(function (key) { total[key] += row[key]; });
+  });
+  return total;
+}
+
+function filledDays(rows, today, count) {
+  var byDate = {};
+  rows.forEach(function (row) { byDate[row.date] = row; });
+  var days = [];
+  for (var i = count - 1; i >= 0; i--) {
+    var date = shiftShopDate(today, -i);
+    var blank = blankStatRow();
+    blank.date = date;
+    days.push(byDate[date] || blank);
+  }
+  return days;
+}
+
+function readPageTotals(since) {
+  var labels = { home: "Home", categories: "Categories", about: "About", contact: "Contact", location: "Visit", delivery: "Delivery" };
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Site pages");
+  var totals = {};
+  if (sheet && sheet.getLastRow() >= 2) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues().forEach(function (row) {
+      var date = String(row[0] || "");
+      var page = String(row[1] || "");
+      if (!labels[page] || date < since) return;
+      totals[page] = (totals[page] || 0) + (Number(row[2]) || 0);
+    });
+  }
+  return Object.keys(labels).map(function (page) {
+    return { page: page, label: labels[page], count: totals[page] || 0 };
+  });
+}
+
+function readShopStats() {
+  var today = shopToday();
+  var rows = readStatRows();
+  function since(daysBack) {
+    return sumStatRows(rows.filter(function (row) { return row.date >= shiftShopDate(today, -daysBack); }));
+  }
+  return {
+    stats: true,
+    today: today,
+    ranges: {
+      today: since(0),
+      week: since(6),
+      month: since(29),
+      all: sumStatRows(rows),
+    },
+    days: filledDays(rows, today, 14),
+    pages: readPageTotals(shiftShopDate(today, -29)),
+  };
+}
+
 function doGet(e) {
-  if (e && e.parameter && e.parameter.page === "upload") return uploadPage();
+  var page = e && e.parameter ? String(e.parameter.page || "") : "";
+  if (page === "upload") return uploadPage();
+  if (page === "track") {
+    try { recordTrack(e.parameter || {}); } catch (err) { /* a missed count should not break the shop */ }
+    return json({ ok: true });
+  }
+  if (page === "stats") {
+    try { return json(readShopStats()); } catch (err) {
+      return json({ stats: true, error: "The counts could not be read." });
+    }
+  }
   var sheet = catalogueSheet();
   var values = sheet.getDataRange().getValues();
   if (!values.length) {
@@ -429,10 +679,14 @@ function doGet(e) {
       warnings.push("Row " + line + " was skipped because the name is empty.");
       return;
     }
-    if (ALLOWED_CATEGORIES.indexOf(item.category) === -1) {
-      warnings.push("Row " + line + ' ("' + item.name + '") was skipped. Category must be one of: ' + ALLOWED_CATEGORIES.join(", ") + ".");
+    var rawCategory = item.category;
+    var slug = categorySlug(rawCategory);
+    if (!slug) {
+      warnings.push("Row " + line + ' ("' + item.name + '") was skipped because the category is empty.');
       return;
     }
+    item.category = slug;
+    item.categoryLabel = categoryLabelFor(slug, rawCategory);
     if (ALLOWED_AVAILABILITY.indexOf(item.availability) === -1) {
       warnings.push("Row " + line + ' ("' + item.name + '") had an unknown availability value, so it was set to "ask".');
       item.availability = "ask";
@@ -440,7 +694,12 @@ function doGet(e) {
     items.push(item);
   });
 
-  return json({ items: items, warnings: warnings, covers: readCovers() });
+  return json({
+    items: items,
+    warnings: warnings,
+    covers: readCovers(),
+    categories: listCategories(items),
+  });
 }
 
 function json(payload) {

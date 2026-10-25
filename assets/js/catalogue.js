@@ -205,7 +205,20 @@ function renderCategoryTiles(targetId) {
   hydrateGalleries(el);
 }
 
-async function renderFeatured(targetId, { tag, limit = 4 } = {}) {
+function productHasTag(product, tag) {
+  return String(product.tags || "").split(",").map((item) => item.trim()).includes(tag);
+}
+
+function matchesFeatured(product, { tag, category } = {}) {
+  const byTag = tag ? productHasTag(product, tag) : false;
+  const byCategory = category ? product.category === category : false;
+  if (tag && category) return byTag || byCategory;
+  if (tag) return byTag;
+  if (category) return byCategory;
+  return true;
+}
+
+async function renderFeatured(targetId, { tag, category, limit = 4 } = {}) {
   const el = document.getElementById(targetId);
   if (!el) return;
   const { items, status } = await loadCatalogue();
@@ -213,7 +226,7 @@ async function renderFeatured(targetId, { tag, limit = 4 } = {}) {
     el.innerHTML = statusCard("error");
     return;
   }
-  const filtered = items.filter((product) => !tag || String(product.tags || "").split(",").map((item) => item.trim()).includes(tag));
+  const filtered = items.filter((product) => matchesFeatured(product, { tag, category }));
   const list = filtered.slice(0, limit);
   el.innerHTML = list.length ? list.map(productCardHtml).join("") : statusCard("empty");
   hydrateGalleries(el);
@@ -311,7 +324,10 @@ async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId 
     const visible = items.filter((product) => {
       const matchesCat = activeCat === "all" || product.category === activeCat;
       const matchesQuery = !query || product.name.toLowerCase().includes(query) || String(product.note || "").toLowerCase().includes(query);
-      const matchesTag = !activeTag || String(product.tags || "").split(",").map((tag) => tag.trim()).includes(activeTag);
+      const matchesTag = !activeTag || matchesFeatured(product, {
+        tag: activeTag,
+        category: activeTag === "seasonal" ? "seasonal" : "",
+      });
       return matchesCat && matchesQuery && matchesTag;
     });
     grid.innerHTML = visible.length ? visible.map(productCardHtml).join("") : statusCard("empty");

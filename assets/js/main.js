@@ -151,6 +151,7 @@ function initHome() {
   setHref("bandWa", waLink("Hi Nayra Beauty! I'd love to know what's new in store."));
   renderCategoryTiles("catTiles");
   loadCatalogue().then(() => renderCategoryTiles("catTiles"));
+  renderFeatured("seasonal", { tag: "seasonal", category: "seasonal", limit: 4 });
   renderFeatured("newArrivals", { tag: "new", limit: 4 });
   renderFeatured("offers", { tag: "offer", limit: 4 });
 }
@@ -241,13 +242,180 @@ function showCategoryCover() {
 function initCategory() {
   setHref("noteWa", waLink("Hi Nayra Beauty! I'm looking for something that might not be on the site — can you check for me?"));
   applyCategoryHeading();
-  loadCatalogue().then(showCategoryCover);
+  loadCatalogue().then(() => {
+    applyCategoryHeading();
+    showCategoryCover();
+  });
   initCatalogueGrid({
     gridId: "productGrid",
     filterBarId: "filterBar",
     searchId: "searchInput",
     resultCountId: "resultCount",
   });
+}
+
+function shopVisitorId() {
+  const key = "nayra_visitor";
+  const fresh = () => (Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/gi, "").slice(0, 24);
+  try {
+    let id = localStorage.getItem(key) || "";
+    if (!/^[a-z0-9]{8,40}$/i.test(id)) {
+      id = fresh();
+      localStorage.setItem(key, id);
+    }
+    return id;
+  } catch (e) {
+    return fresh();
+  }
+}
+
+function trackShopEvent(eventName) {
+  if (document.body.dataset.page === "admin" || !STORE.catalogueJsonUrl) return;
+  try { if (sessionStorage.getItem("nayra_track_off")) return; } catch (e) { /* keep trying */ }
+  const join = STORE.catalogueJsonUrl.includes("?") ? "&" : "?";
+  const url = `${STORE.catalogueJsonUrl}${join}page=track&event=${encodeURIComponent(eventName)}&vid=${encodeURIComponent(shopVisitorId())}&p=${encodeURIComponent(document.body.dataset.page || "")}&t=${Date.now()}`;
+  fetch(url, { cache: "no-store" })
+    .then((res) => res.json())
+    .then((data) => {
+      if (!data || data.ok !== true) {
+        try { sessionStorage.setItem("nayra_track_off", "1"); } catch (e) { /* ignore */ }
+      }
+    })
+    .catch(() => { /* the shop still works when the count cannot be saved */ });
+}
+
+function trackShopVisit() {
+  if (document.body.dataset.page === "admin") return;
+  trackShopEvent("view");
+  try {
+    if (sessionStorage.getItem("nayra_checked")) return;
+    sessionStorage.setItem("nayra_checked", "1");
+  } catch (e) { /* count this open even when storage is blocked */ }
+  trackShopEvent("check");
+}
+
+function trackShopClick(event) {
+  if (document.body.dataset.page === "admin") return;
+  const link = event.target.closest("a[href]");
+  if (!link) return;
+  const href = link.href || "";
+  if (link.dataset.intent === "ask") trackShopEvent("ask");
+  else if (link.dataset.intent === "reserve") trackShopEvent("reserve");
+  else if (href.includes("wa.me") || href.includes("api.whatsapp.com")) trackShopEvent("whatsapp");
+  else if (href.startsWith("tel:")) trackShopEvent("call");
+  else if (href.includes("instagram.com")) trackShopEvent("instagram");
+  else if (link.id === "heroDir" || link.id === "dirLink" || link.id === "dirBtn" || href.includes("google.com/maps") || href.includes("maps.app.goo.gl") || (STORE.mapsUrl && href.startsWith(STORE.mapsUrl))) trackShopEvent("directions");
+}
+
+function sheetEditUrl() {
+  const match = String(STORE.catalogueSheetCsvUrl || "").match(/\/d\/([a-zA-Z0-9_-]+)/);
+  return match ? `https://docs.google.com/spreadsheets/d/${match[1]}/edit` : "";
+}
+
+function uploadPageUrl() {
+  if (!STORE.catalogueJsonUrl) return "";
+  const join = STORE.catalogueJsonUrl.includes("?") ? "&" : "?";
+  return `${STORE.catalogueJsonUrl}${join}page=upload`;
+}
+
+function formatCount(value) {
+  return Number(value || 0).toLocaleString("en-IN");
+}
+
+function statCard(label, value, detail) {
+  return `<article class="stat-card"><p class="label">${escapeHtml(label)}</p><p class="num">${escapeHtml(formatCount(value))}</p><p>${escapeHtml(detail)}</p></article>`;
+}
+
+function renderAdminStats(data, rangeKey) {
+  const root = document.getElementById("adminStats");
+  if (!root) return;
+  const sheet = sheetEditUrl();
+  const upload = uploadPageUrl();
+  const actions = `
+    <div class="admin-actions">
+      ${sheet ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(sheet)}" target="_blank" rel="noopener">Open the sheet</a>` : ""}
+      ${upload ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(upload)}" target="_blank" rel="noopener">Phone photo page</a>` : ""}
+      <a class="btn btn-outline btn-sm" href="category.html?fresh=1">Open the live catalogue</a>
+    </div>`;
+  if (!data || data.stats !== true) {
+    root.innerHTML = `
+      <div class="stat-panel">
+        <p class="label">Counts</p>
+        <h2>Deploy the updated script to start the counts</h2>
+        <p>The admin page is ready. Paste <code>apps-script/Code.gs</code> into the sheet's Apps Script project, save it, and deploy a new web app version. After that, visits and contact taps from the shop are saved here. This page stays off the shop menu.</p>
+        ${actions}
+      </div>`;
+    return;
+  }
+  const range = (data.ranges && data.ranges[rangeKey]) || {};
+  const ranges = [
+    ["today", "Today"],
+    ["week", "7 days"],
+    ["month", "30 days"],
+    ["all", "All time"],
+  ];
+  const days = Array.isArray(data.days) ? data.days : [];
+  const maxViews = Math.max(1, ...days.map((day) => Number(day.views) || 0));
+  const bars = days.map((day) => {
+    const height = Math.max(4, Math.round(((Number(day.views) || 0) / maxViews) * 100));
+    const label = String(day.date || "").slice(5);
+    return `<div><b style="height:${height}px" title="${escapeHtml(day.date || "")}"></b><small>${escapeHtml(label)}</small></div>`;
+  }).join("");
+  const pages = (data.pages || []).filter((page) => Number(page.count) > 0);
+  const pageRows = pages.length
+    ? pages.map((page) => `<tr><td>${escapeHtml(page.label || page.page)}</td><td>${escapeHtml(formatCount(page.count))}</td></tr>`).join("")
+    : `<tr><td colspan="2">No page counts in the last 30 days yet.</td></tr>`;
+  root.innerHTML = `
+    <div class="stat-switch" role="group" aria-label="Time range">
+      ${ranges.map(([key, label]) => `<button type="button" class="chip" data-range="${key}" aria-pressed="${key === rangeKey ? "true" : "false"}">${label}</button>`).join("")}
+    </div>
+    <div class="stat-grid">
+      ${statCard("People who visited", range.visitors, "Different people who opened the shop.")}
+      ${statCard("Times the shop was checked", range.checks, "Includes someone coming back later.")}
+      ${statCard("People who contacted", range.contacted, "WhatsApp, a call, a product question, or reserve.")}
+      ${statCard("Pages opened", range.views, "Each page they looked at.")}
+      ${statCard("WhatsApp taps", range.whatsapp, "General WhatsApp buttons.")}
+      ${statCard("Product questions", range.asks, "Ask on a product.")}
+      ${statCard("Reserve taps", range.reserves, "Asked to hold an item.")}
+      ${statCard("Calls", range.calls, "Tapped the phone number.")}
+      ${statCard("Direction taps", range.directions, "Opened the map.")}
+      ${statCard("Instagram taps", range.instagram, "Opened the shop Instagram.")}
+    </div>
+    <div class="stat-panel">
+      <p class="label">Last 14 days</p>
+      <h2>Pages opened</h2>
+      <div class="day-bars">${bars}</div>
+    </div>
+    <div class="stat-panel">
+      <p class="label">Last 30 days</p>
+      <h2>Where they looked</h2>
+      <table class="stat-table"><thead><tr><th>Page</th><th>Opens</th></tr></thead><tbody>${pageRows}</tbody></table>
+    </div>
+    <p class="stat-note">These are counts only. Names, phone numbers, and messages are not stored. Save this page — it is not in the shop menu.</p>
+    ${actions}
+    ${data.error ? `<p class="stat-note">${escapeHtml(data.error)}</p>` : ""}`;
+}
+
+function initAdmin() {
+  const root = document.getElementById("adminStats");
+  if (!root || !STORE.catalogueJsonUrl) {
+    renderAdminStats(null, "today");
+    return;
+  }
+  const join = STORE.catalogueJsonUrl.includes("?") ? "&" : "?";
+  let report = null;
+  let rangeKey = "today";
+  const draw = () => renderAdminStats(report, rangeKey);
+  root.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-range]");
+    if (!button) return;
+    rangeKey = button.dataset.range;
+    draw();
+  });
+  fetch(`${STORE.catalogueJsonUrl}${join}page=stats&t=${Date.now()}`, { cache: "no-store" })
+    .then((res) => res.json())
+    .then((data) => { report = data; draw(); })
+    .catch(() => { report = null; draw(); });
 }
 
 const PAGE_INIT = {
@@ -257,6 +425,7 @@ const PAGE_INIT = {
   location: initLocation,
   delivery: initDelivery,
   contact: initContact,
+  admin: initAdmin,
 };
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -266,4 +435,12 @@ document.addEventListener("DOMContentLoaded", () => {
   renderWaFloat();
   const start = PAGE_INIT[page];
   if (start) start();
+  if (page !== "admin") {
+    trackShopVisit();
+    document.addEventListener("click", trackShopClick);
+  }
+  loadCatalogue().then(() => {
+    renderFooter();
+    if (document.getElementById("catTiles")) renderCategoryTiles("catTiles");
+  });
 });

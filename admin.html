@@ -4,25 +4,25 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#10233F">
-<title>Catalogue guide — Nayra Beauty</title>
-<meta name="robots" content="noindex">
+<title>Shop admin — Nayra Beauty</title>
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="assets/img/logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body data-page="">
+<body data-page="admin">
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header" id="site-header"></header>
 <main id="main" class="guide">
   <section class="page-hero">
     <div class="container page-intro">
       <div>
-        <p class="breadcrumb"><a href="index.html">Home</a> / Catalogue guide</p>
-        <p class="eyebrow">Owner guide</p>
-        <h1>How to keep the catalogue current</h1>
-        <p>This page is for the shop owner. It is not linked from the menu. The Google Sheet is the only catalogue. Edits in a browser are no longer saved, so a change on your phone shows up for every visitor.</p>
+        <p class="breadcrumb"><a href="index.html">Home</a> / Admin</p>
+        <p class="eyebrow">Shop owner</p>
+        <h1>Shop admin</h1>
+        <p>This page is only for you. It is not linked from the shop menu. Bookmark it. The counts below show who opened the site and who used WhatsApp, the phone button, or reserve.</p>
       </div>
       <aside class="glance">
         <p class="eyebrow">Remember</p>
@@ -36,12 +36,25 @@
     </div>
   </section>
   <section class="section">
+    <div class="container" id="adminStats">
+      <div class="stat-panel"><p>Loading the counts…</p></div>
+    </div>
+  </section>
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Catalogue</p>
+          <h2>How to keep the shop current</h2>
+        </div>
+      </div>
+    </div>
     <div class="container guide-grid">
       <article class="contact-card">
         <p class="step-num">Step 1 · Sheet columns</p>
         <h2>Use one spreadsheet</h2>
         <p>Keep these headers in the first row: <code>id, name, category, availability, tags, photos, note</code>. Extra photo columns <code>photo1</code> through <code>photo5</code> also work.</p>
-        <p>In Google Sheets, select the category column → Data → Data validation → Dropdown, and enter only these values:</p>
+        <p>The usual category values are below. Changing a product name in the sheet updates the shop and the phone page the next time they load. A different category name in this column becomes its own category in both places. The web app link stays the same.</p>
         <div class="code-box">purses-bags
 bangles
 imitation-jewellery
@@ -49,7 +62,7 @@ cosmetics
 hair-accessories
 gift-items
 seasonal</div>
-        <p>Do the same for availability:</p>
+        <p>Use the same kind of dropdown for availability, with only these values:</p>
         <div class="code-box">available
 limited
 ask
@@ -69,7 +82,7 @@ soldout</div>
           <li>Open the catalogue Sheet → Extensions → Apps Script.</li>
           <li>Paste <code>Code.gs</code>, then Deploy → New deployment → Web app.</li>
           <li>Execute as you. Access: Anyone.</li>
-          <li>Paste the web app URL into <code>catalogueJsonUrl</code> in <code>assets/js/config.js</code>.</li>
+          <li>Paste the web app URL into <code>catalogueJsonUrl</code> in <code>assets/js/config.js</code>. The same deployment records the visit counts on this page.</li>
         </ol>
       </article>
       <article class="contact-card">
@@ -100,8 +113,8 @@ shareImageUrl</div>
 </main>
 <footer class="site-footer" id="site-footer"></footer>
 <script src="assets/js/config.js"></script>
-<script src="assets/js/data.js?v=6"></script>
-<script src="assets/js/catalogue.js?v=6"></script>
-<script src="assets/js/main.js?v=6"></script>
+<script src="assets/js/data.js?v=8"></script>
+<script src="assets/js/catalogue.js?v=7"></script>
+<script src="assets/js/main.js?v=9"></script>
 </body>
 </html>
