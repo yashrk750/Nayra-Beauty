@@ -406,6 +406,7 @@ button, input { font-family: inherit; }
   flex: none; min-height: 42px; padding: 8px 16px; border-radius: 999px;
   border: 1.5px solid #C4B8AA; background: var(--white); color: var(--navy); font-weight: 700; font-size: 0.92rem;
 }
+a.chip { display: inline-flex; align-items: center; text-decoration: none; }
 .chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
 .search-row { display: flex; gap: 16px; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; }
 .search-field { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 6px; }
