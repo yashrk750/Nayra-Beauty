@@ -283,32 +283,22 @@ async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId 
     return;
   }
 
-  function categoryUrl(slug) {
-    const url = new URL("category.html", location.href);
-    if (slug && slug !== "all") url.searchParams.set("cat", slug);
-    const tag = new URLSearchParams(location.search).get("tag");
-    if (tag) url.searchParams.set("tag", tag);
-    const query = (search?.value || "").trim();
-    if (query) url.searchParams.set("q", query);
-    url.searchParams.set("fresh", "1");
-    return url;
-  }
-
   if (bar) {
-    bar.innerHTML = [{ slug: "all", label: "All products" }, ...CATEGORIES].map((category) => {
-      const url = categoryUrl(category.slug);
-      const href = `${url.pathname.split("/").pop()}${url.search}`;
-      return `<a class="chip" href="${escapeHtml(href)}" data-slug="${escapeHtml(category.slug)}" aria-pressed="${category.slug === activeCat ? "true" : "false"}">${escapeHtml(category.label)}</a>`;
-    }).join("");
+    bar.innerHTML = [{ slug: "all", label: "All products" }, ...CATEGORIES].map((category) => (
+      `<button type="button" class="chip" data-slug="${escapeHtml(category.slug)}" aria-pressed="${category.slug === activeCat ? "true" : "false"}">${escapeHtml(category.label)}</button>`
+    )).join("");
     bar.addEventListener("click", (event) => {
-      const link = event.target.closest("a.chip");
-      if (!link) return;
-      const next = categoryUrl(link.dataset.slug);
-      link.href = `${next.pathname.split("/").pop()}${next.search}`;
-      if (next.pathname === location.pathname && next.search === location.search) {
-        event.preventDefault();
-        location.reload();
-      }
+      const button = event.target.closest(".chip");
+      if (!button) return;
+      activeCat = button.dataset.slug;
+      [...bar.children].forEach((chip) => chip.setAttribute("aria-pressed", chip === button ? "true" : "false"));
+      const url = new URL(location.href);
+      url.searchParams.delete("fresh");
+      if (activeCat === "all") url.searchParams.delete("cat");
+      else url.searchParams.set("cat", activeCat);
+      history.pushState({ cat: activeCat }, "", url);
+      draw();
+      if (typeof showCategoryCover === "function") showCategoryCover();
     });
   }
 
@@ -318,6 +308,7 @@ async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId 
       [...bar.children].forEach((chip) => chip.setAttribute("aria-pressed", chip.dataset.slug === activeCat ? "true" : "false"));
     }
     draw();
+    if (typeof showCategoryCover === "function") showCategoryCover();
   });
 
   if (search) search.addEventListener("input", draw);
