@@ -3,10 +3,10 @@
    ============================================================ */
 
 const NAV_ITEMS = [
-  { href: "index.html", label: "Home", key: "home" },
-  { href: "category.html", label: "Categories", key: "categories" },
-  { href: "location.html", label: "Visit Us", key: "location" },
-  { href: "contact.html", label: "Contact", key: "contact" },
+  { href: "index.html", label: "Home", key: "home", icon: "home" },
+  { href: "category.html", label: "Categories", key: "categories", icon: "shop" },
+  { href: "location.html", label: "Visit Us", key: "location", icon: "visit" },
+  { href: "contact.html", label: "Contact", key: "contact", icon: "contact" },
 ];
 
 function brandMark(size = 36) {
@@ -49,11 +49,12 @@ function renderHeader(activeKey) {
         ${brandMark(36)}
         <span class="brand-name">Nayra <em>Beauty</em></span>
       </a>
+      <a class="nav-cta nav-call-mobile" href="tel:${STORE.callNumber}">${callIcon(16)} <span>Call</span></a>
       <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
         <span></span><span></span><span></span>
       </button>
       <ul class="nav-links" id="navLinks">
-        ${NAV_ITEMS.map((item) => `<li><a href="${item.href}" ${item.key === activeKey ? 'class="active" aria-current="page"' : ""}>${item.label}</a></li>`).join("")}
+        ${NAV_ITEMS.map((item) => `<li><a href="${item.href}" ${item.key === activeKey ? 'class="active" aria-current="page"' : ""}>${tabIcon(item.icon, 16)}<span>${item.label}</span></a></li>`).join("")}
         <li class="nav-search">
           <form class="nav-search-form" role="search" action="category.html" method="get">
             <label class="visually-hidden" for="navSearch">Search products</label>
@@ -129,6 +130,44 @@ function renderFooter() {
     </div>`;
   bindBrandImages(el);
   document.getElementById("year").textContent = new Date().getFullYear();
+}
+
+function focusCatalogueSearch() {
+  if (location.hash !== "#searchInput") return;
+  const search = document.getElementById("searchInput");
+  if (!search) return;
+  search.focus({ preventScroll: true });
+  search.closest(".catalogue-bar")?.scrollIntoView({ block: "center" });
+}
+
+function tabIcon(name, size = 22) {
+  const paths = {
+    home: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z" fill="currentColor"/>',
+    shop: '<path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z" fill="currentColor"/>',
+    search: '<circle cx="11" cy="11" r="6.25" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16.5 20.5 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    visit: '<path d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="11" r="2.1" fill="currentColor"/>',
+    contact: '<path d="M5 6.5h14v11H5v-11Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m5 7 7 6 7-6" fill="none" stroke="currentColor" stroke-width="2"/>',
+  };
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || ""}</svg>`;
+}
+
+function renderAppBar(activeKey) {
+  document.querySelector(".app-tabbar")?.remove();
+  const current = location.hash === "#searchInput" ? "search" : (activeKey === "categories" ? "shop" : activeKey);
+  const tabs = [
+    { key: "home", href: "index.html", label: "Home", icon: "home" },
+    { key: "shop", href: "category.html", label: "Shop", icon: "shop" },
+    { key: "search", href: "category.html#searchInput", label: "Search", icon: "search" },
+    { key: "location", href: "location.html", label: "Visit", icon: "visit" },
+    { key: "contact", href: "contact.html", label: "Contact", icon: "contact" },
+  ];
+  const bar = document.createElement("nav");
+  bar.className = "app-tabbar";
+  bar.setAttribute("aria-label", "Shop");
+  bar.innerHTML = tabs.map((tab) => (
+    `<a href="${tab.href}" class="${tab.key === current ? "active" : ""}" ${tab.key === current ? 'aria-current="page"' : ""}>${tabIcon(tab.icon)}<span>${tab.label}</span></a>`
+  )).join("");
+  document.body.appendChild(bar);
 }
 
 function renderWaFloat() {
@@ -304,6 +343,7 @@ function initCategory() {
     searchId: "searchInput",
     resultCountId: "resultCount",
   });
+  focusCatalogueSearch();
 }
 
 function shopVisitorId() {
@@ -577,7 +617,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const page = document.body.dataset.page || "";
   renderHeader(page);
   renderFooter();
+  renderAppBar(page);
   renderWaFloat();
+  window.addEventListener("hashchange", () => {
+    renderAppBar(page);
+    focusCatalogueSearch();
+  });
   const start = PAGE_INIT[page];
   if (start) start();
   if (page !== "admin") {

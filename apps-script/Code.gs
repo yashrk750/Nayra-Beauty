@@ -313,7 +313,11 @@ function saveProductPhoto(id, password, productId, file) {
   productId = String(productId || "").trim();
   if (!productId) throw new Error("Choose a product.");
   if (!file || !file.data) throw new Error("Choose a photo.");
-  var blob = Utilities.newBlob(Utilities.base64Decode(file.data), file.mime || "image/jpeg", file.name || "photo.jpg");
+  var mime = String(file.mime || "image/jpeg").toLowerCase();
+  if (["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].indexOf(mime) === -1) throw new Error("Use a JPEG, PNG, or WEBP photo.");
+  if (String(file.data).length > 7000000) throw new Error("That photo is too large. Choose one under about 5 MB.");
+  var safeName = String(file.name || "photo.jpg").replace(/[^\w.\-]+/g, "-").slice(0, 80);
+  var blob = Utilities.newBlob(Utilities.base64Decode(file.data), mime, safeName);
   var created = photoFolder().createFile(blob);
   try { created.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (err) { /* share the file from Drive if this is blocked */ }
   var url = "https://lh3.googleusercontent.com/d/" + created.getId() + "=w1200";
@@ -336,7 +340,7 @@ function deleteProductPhoto(id, password, productId, url) {
     var kept = splitPhotoLinks(table.rows[r][photoCol]).filter(function (link) { return !samePhoto(link, url); });
     table.sheet.getRange(r + 2, photoCol + 1).setValue(kept.join("\n"));
     var fileId = driveIdFromUrl(url);
-    if (fileId) {
+    if (fileId && /^https:\/\/(lh3\.googleusercontent\.com|drive\.google\.com)\//i.test(url)) {
       try { DriveApp.getFileById(fileId).setTrashed(true); } catch (err) { /* the link is already gone from the sheet */ }
     }
     var covers = readCovers();
@@ -355,7 +359,7 @@ function setCategoryCover(id, password, category, url) {
   category = categorySlug(category);
   url = String(url || "").trim();
   if (!isCategorySlug(category)) throw new Error("Choose a category.");
-  if (!/^https?:\/\//i.test(url)) throw new Error("Choose a photo to use as the cover.");
+  if (!/^https:\/\/.{8,500}$/i.test(url)) throw new Error("Choose a photo to use as the cover.");
   var covers = readCovers();
   covers[category] = url;
   PropertiesService.getScriptProperties().setProperty("CATEGORY_COVERS", JSON.stringify(covers));
