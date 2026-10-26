@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="assets/css/style.css?v=10">
+<link rel="stylesheet" href="assets/css/style.css?v=11">
 </head>
 <body data-page="admin">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -88,7 +88,7 @@ soldout</div>
       <article class="contact-card">
         <p class="step-num">Step 2 · Photos from your phone</p>
         <h2>Pick the product, then choose the photos</h2>
-        <p>You do not need to rename files. Deploy <code>apps-script/Code.gs</code> as a web app, executed as you, with access set to Anyone. Then choose <code>setupPhotoForm</code> and press Run. Open the link it shows on your phone. Pick the category and the product. Use <strong>Choose from gallery</strong> or <strong>Take a photo</strong>. Photos already in that category are shown underneath, with Delete and Set as cover.</p>
+        <p>You do not need to rename files. Deploy <code>apps-script/Code.gs</code> as a web app, executed as you, with access set to Anyone. In Project settings, Script properties, add <code>ADMIN_SETUP_ID</code> and <code>ADMIN_SETUP_PASS</code>, then run <code>setAdminGate</code>. Those two are removed after the sign-in is saved. Deploy a new version after that. Open the photo link and sign in with those details. Pick the category and the product. Use <strong>Choose from gallery</strong> or <strong>Take a photo</strong>. Photos already in that category are shown underneath, with Delete and Set as cover.</p>
         <p>Set as cover is the picture on that category's card on the home page. A new product appears in the list after you add its row and refresh the phone page. A picture inserted into the sheet cell still does not show.</p>
       </article>
       <article class="contact-card">
@@ -100,6 +100,7 @@ soldout</div>
           <li>Paste <code>Code.gs</code>, then Deploy → New deployment → Web app.</li>
           <li>Execute as you. Access: Anyone.</li>
           <li>Paste the web app URL into <code>catalogueJsonUrl</code> in <code>assets/js/config.js</code>. The same deployment records the visit counts on this page.</li>
+          <li>In Project settings, Script properties, add <code>ADMIN_SETUP_ID</code> and <code>ADMIN_SETUP_PASS</code>, then run <code>setAdminGate</code>. Photo changes and these counts stay locked until that is saved and a new version is deployed.</li>
         </ol>
       </article>
       <article class="contact-card">
@@ -132,7 +133,7 @@ shareImageUrl</div>
 <footer class="site-footer" id="site-footer"></footer>
 <script src="assets/js/config.js"></script>
 <script src="assets/js/data.js?v=8"></script>
-<script src="assets/js/catalogue.js?v=9"></script>
-<script src="assets/js/main.js?v=10"></script>
+<script src="assets/js/catalogue.js?v=10"></script>
+<script src="assets/js/main.js?v=16"></script>
 </body>
 </html>

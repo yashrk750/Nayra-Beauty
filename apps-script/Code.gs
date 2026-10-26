@@ -49,6 +49,7 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("Nayra photos")
     .addItem("Create phone upload form", "setupPhotoForm")
+    .addItem("Set shop sign-in", "askAdminGate")
     .addToUi();
 }
 
@@ -238,6 +239,64 @@ function listCategories(products) {
   return ordered;
 }
 
+function adminKey(id, password) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(id || "") + "\n" + String(password || ""), Utilities.Charset.UTF_8);
+  return bytes.map(function (byte) {
+    var value = (byte + 256) % 256;
+    return (value < 16 ? "0" : "") + value.toString(16);
+  }).join("");
+}
+
+function adminGate() {
+  return String(PropertiesService.getScriptProperties().getProperty("ADMIN_GATE") || "").toLowerCase();
+}
+
+function adminAllowed(key) {
+  var gate = adminGate();
+  return /^[a-f0-9]{64}$/.test(gate) && String(key || "").toLowerCase() === gate;
+}
+
+function assertAdmin(id, password) {
+  var gate = adminGate();
+  if (!/^[a-f0-9]{64}$/.test(gate)) throw new Error("Sign in is not ready yet.");
+  if (adminKey(String(id || "").trim(), String(password || "")) !== gate) throw new Error("That id or password is not right.");
+}
+
+function checkAdmin(id, password) {
+  assertAdmin(id, password);
+  return { ok: true };
+}
+
+function saveAdminGate(id, password) {
+  id = String(id || "").trim();
+  password = String(password || "");
+  if (!id || !password) throw new Error("Enter both an id and a password.");
+  PropertiesService.getScriptProperties().setProperty("ADMIN_GATE", adminKey(id, password));
+}
+
+function setAdminGate() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty("ADMIN_SETUP_ID");
+  var password = props.getProperty("ADMIN_SETUP_PASS");
+  if (!id || !password) {
+    throw new Error("In Project settings, open Script properties. Add ADMIN_SETUP_ID and ADMIN_SETUP_PASS, then run setAdminGate again. Those two are removed after the sign-in is saved. Deploy a new web app version after that.");
+  }
+  saveAdminGate(id, password);
+  props.deleteProperty("ADMIN_SETUP_ID");
+  props.deleteProperty("ADMIN_SETUP_PASS");
+  Logger.log("Sign-in saved. Deploy a new web app version.");
+}
+
+function askAdminGate() {
+  var ui = SpreadsheetApp.getUi();
+  var id = ui.prompt("Shop sign-in", "New id", ui.ButtonSet.OK_CANCEL);
+  if (id.getSelectedButton() !== ui.Button.OK) return;
+  var password = ui.prompt("Shop sign-in", "New password", ui.ButtonSet.OK_CANCEL);
+  if (password.getSelectedButton() !== ui.Button.OK) return;
+  saveAdminGate(id.getResponseText(), password.getResponseText());
+  ui.alert("Sign-in saved. Deploy a new web app version, then use this id and password.");
+}
+
 function getUploadData() {
   var products = listProducts();
   return { categories: listCategories(products), covers: readCovers(), products: products };
@@ -249,7 +308,8 @@ function photoFolder() {
   return folder;
 }
 
-function saveProductPhoto(productId, file) {
+function saveProductPhoto(id, password, productId, file) {
+  assertAdmin(id, password);
   productId = String(productId || "").trim();
   if (!productId) throw new Error("Choose a product.");
   if (!file || !file.data) throw new Error("Choose a photo.");
@@ -261,7 +321,8 @@ function saveProductPhoto(productId, file) {
   return { url: url };
 }
 
-function deleteProductPhoto(productId, url) {
+function deleteProductPhoto(id, password, productId, url) {
+  assertAdmin(id, password);
   productId = String(productId || "").trim();
   url = String(url || "").trim();
   if (!productId || !url) throw new Error("Choose a photo to remove.");
@@ -289,7 +350,8 @@ function deleteProductPhoto(productId, url) {
   throw new Error("That product was not found.");
 }
 
-function setCategoryCover(category, url) {
+function setCategoryCover(id, password, category, url) {
+  assertAdmin(id, password);
   category = categorySlug(category);
   url = String(url || "").trim();
   if (!isCategorySlug(category)) throw new Error("Choose a category.");
@@ -308,7 +370,8 @@ function uploadPage() {
     "main{max-width:36rem;margin:0 auto;padding:24px 16px 64px}",
     "h1{font-size:1.6rem;margin:0 0 8px} h2{font-size:1.05rem;margin:22px 0 8px}",
     "p{line-height:1.5} label{display:block;font-weight:600;margin-top:18px}",
-    "select,button{width:100%;font-size:16px;padding:12px;border-radius:10px;box-sizing:border-box}",
+    "select,button,input{width:100%;font-size:16px;padding:12px;border-radius:10px;box-sizing:border-box}",
+    "input{border:1px solid #E4DDD4;background:#fff;margin-top:8px}",
     "select{border:1px solid #E4DDD4;background:#fff}",
     "button{margin-top:8px;border:0;background:#10233F;color:#fff}",
     "button:disabled{opacity:.6}",
@@ -326,7 +389,9 @@ function uploadPage() {
     "#msg{min-height:1.5em}",
     "</style></head><body><main>",
     "<h1>Category photos</h1>",
-    "<p>Pick a category, then a product. Add a picture from your gallery or camera. The pictures already in that category are shown below.</p>",
+    "<p>Sign in, then pick a category and a product. Add a picture from your gallery or camera. The pictures already in that category are shown below.</p>",
+    "<div id=\"gate\"><label for=\"shopId\">Id</label><input id=\"shopId\" autocomplete=\"username\"><label for=\"shopPass\">Password</label><input id=\"shopPass\" type=\"password\" autocomplete=\"current-password\"><button id=\"signIn\" type=\"button\">Sign in</button></div>",
+    "<div id=\"studio\" hidden>",
     "<label for=\"category\">Category</label><select id=\"category\"></select>",
     "<h2>Category cover</h2><img id=\"coverImg\" alt=\"\" hidden><p id=\"coverEmpty\">No cover yet. Use Set as cover on a photo below.</p>",
     "<label for=\"product\">Product</label><select id=\"product\"></select>",
@@ -337,9 +402,9 @@ function uploadPage() {
     "<input id=\"gallery\" class=\"pick\" type=\"file\" accept=\"image/*\" multiple>",
     "<input id=\"camera\" class=\"pick\" type=\"file\" accept=\"image/*\" capture=\"environment\">",
     "<h2>Photos in this category</h2><div id=\"photos\" class=\"grid\"></div>",
-    "<p id=\"msg\">Loading…</p>",
+    "</div><p id=\"msg\"></p>",
     "<script>",
-    "var board=null;",
+    "var board=null, shopId='', shopPass='';",
     "function esc(value){return String(value||'').replace(/[&<>\"]/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch];});}",
     "function say(text){document.getElementById('msg').textContent=text||'';}",
     "function selectedCategory(){return document.getElementById('category').value;}",
@@ -400,7 +465,7 @@ function uploadPage() {
     "google.script.run.withSuccessHandler(function(){index++;next();}).withFailureHandler(function(err){",
     "Array.prototype.forEach.call(buttons,function(button){button.disabled=false;});",
     "say(err&&err.message?err.message:'That photo could not be saved. Try one picture.');",
-    "}).saveProductPhoto(selectedProduct(),payload);",
+    "}).saveProductPhoto(shopId,shopPass,selectedProduct(),payload);",
     "}).catch(function(){Array.prototype.forEach.call(buttons,function(button){button.disabled=false;});say('That photo could not be read.');});",
     "}",
     "next();",
@@ -415,15 +480,26 @@ function uploadPage() {
     "var url=button.getAttribute('data-url');",
     "if(button.getAttribute('data-act')==='cover'){",
     "button.disabled=true; say('Saving the cover…');",
-    "google.script.run.withSuccessHandler(function(){refresh('Cover saved.');}).withFailureHandler(function(err){button.disabled=false;say(err&&err.message?err.message:'The cover could not be saved.');}).setCategoryCover(selectedCategory(),url);",
+    "google.script.run.withSuccessHandler(function(){refresh('Cover saved.');}).withFailureHandler(function(err){button.disabled=false;say(err&&err.message?err.message:'The cover could not be saved.');}).setCategoryCover(shopId,shopPass,selectedCategory(),url);",
     "return;}",
     "if(button.getAttribute('data-act')==='delete'){",
     "if(!confirm('Remove this photo?')) return;",
     "button.disabled=true; say('Removing…');",
-    "google.script.run.withSuccessHandler(function(){refresh('Photo removed.');}).withFailureHandler(function(err){button.disabled=false;say(err&&err.message?err.message:'The photo could not be removed.');}).deleteProductPhoto(button.getAttribute('data-id'),url);",
+    "google.script.run.withSuccessHandler(function(){refresh('Photo removed.');}).withFailureHandler(function(err){button.disabled=false;say(err&&err.message?err.message:'The photo could not be removed.');}).deleteProductPhoto(shopId,shopPass,button.getAttribute('data-id'),url);",
     "}",
     "};",
-    "refresh('');",
+    "function openStudio(){document.getElementById('gate').hidden=true;document.getElementById('studio').hidden=false;refresh('');}",
+    "function signIn(){",
+    "shopId=document.getElementById('shopId').value.trim();",
+    "shopPass=document.getElementById('shopPass').value;",
+    "google.script.run.withSuccessHandler(function(){",
+    "try{sessionStorage.setItem('nayra_up_id',shopId);sessionStorage.setItem('nayra_up_pass',shopPass);}catch(e){}",
+    "openStudio();",
+    "}).withFailureHandler(function(err){say(err&&err.message?err.message:'That id or password is not right.');}).checkAdmin(shopId,shopPass);",
+    "}",
+    "document.getElementById('signIn').onclick=signIn;",
+    "try{shopId=sessionStorage.getItem('nayra_up_id')||'';shopPass=sessionStorage.getItem('nayra_up_pass')||'';}catch(e){}",
+    "if(shopId&&shopPass){google.script.run.withSuccessHandler(openStudio).withFailureHandler(function(){shopPass='';}).checkAdmin(shopId,shopPass);}else{say('Sign in to add or remove photos.');}",
     "</script></main></body></html>"
   ].join("");
   return HtmlService.createHtmlOutput(html).setTitle("Nayra photos");
@@ -649,7 +725,7 @@ function doGet(e) {
     return json({ ok: true });
   }
   if (page === "stats") {
-    if (String((e.parameter && e.parameter.key) || "") !== "04619f804fe45ea97917d90b9afaad214f04909ca38c552e474c5906bcce28e1") {
+    if (!adminAllowed(e.parameter && e.parameter.key)) {
       return json({ stats: false, error: "Sign in required." });
     }
     try { return json(readShopStats()); } catch (err) {

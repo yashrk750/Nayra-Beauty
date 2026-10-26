@@ -4,10 +4,8 @@
 
 const NAV_ITEMS = [
   { href: "index.html", label: "Home", key: "home" },
-  { href: "about.html", label: "About", key: "about" },
   { href: "category.html", label: "Categories", key: "categories" },
   { href: "location.html", label: "Visit Us", key: "location" },
-  { href: "delivery-returns.html", label: "Delivery & Returns", key: "delivery" },
   { href: "contact.html", label: "Contact", key: "contact" },
 ];
 
@@ -19,6 +17,10 @@ function bindBrandImages(root) {
   root.querySelectorAll(".brand-mark img").forEach((img) => {
     img.addEventListener("error", () => img.remove());
   });
+}
+
+function searchIcon(size = 16) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="M16 16.5 20.5 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 }
 
 function callIcon(size = 18) {
@@ -52,6 +54,13 @@ function renderHeader(activeKey) {
       </button>
       <ul class="nav-links" id="navLinks">
         ${NAV_ITEMS.map((item) => `<li><a href="${item.href}" ${item.key === activeKey ? 'class="active" aria-current="page"' : ""}>${item.label}</a></li>`).join("")}
+        <li class="nav-search">
+          <form class="nav-search-form" role="search" action="category.html" method="get">
+            <label class="visually-hidden" for="navSearch">Search products</label>
+            <input id="navSearch" type="search" name="q" placeholder="Search products" enterkeyhint="search" autocomplete="off">
+            <button type="submit" aria-label="Search products">${searchIcon(16)}</button>
+          </form>
+        </li>
         <li><a class="nav-cta" href="tel:${STORE.callNumber}">${callIcon(16)} <span>Call the shop</span></a></li>
       </ul>
     </div>`;
@@ -63,6 +72,9 @@ function renderHeader(activeKey) {
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
   };
+  const navSearch = document.getElementById("navSearch");
+  const currentQuery = new URLSearchParams(location.search).get("q") || "";
+  if (navSearch && currentQuery) navSearch.value = currentQuery;
   toggle.addEventListener("click", () => setOpen(!links.classList.contains("open")));
   links.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setOpen(false)));
   document.addEventListener("keydown", (event) => {
@@ -473,13 +485,14 @@ function sha256Text(input) {
   return h.map((x) => x.toString(16).padStart(8, "0")).join("");
 }
 
-const ADMIN_ID_HASH = "775978ba27ed05ecdd7d28748cb87e14d6fb52a5c485f0ce9c3241d8982c2d52";
-const ADMIN_PASS_HASH = "320978631d91e477a1efc1c5e35f8f5e9282d86d873ff3ca755a0d1665e4320f";
-const ADMIN_SESSION_HASH = "04619f804fe45ea97917d90b9afaad214f04909ca38c552e474c5906bcce28e1";
+function adminSessionKey() {
+  try { return sessionStorage.getItem("nayra_admin") || ""; } catch (e) { return ""; }
+}
 
 function startAdminStats() {
   const root = document.getElementById("adminStats");
-  if (!root || !STORE.catalogueJsonUrl) {
+  const key = adminSessionKey();
+  if (!root || !STORE.catalogueJsonUrl || !key) {
     renderAdminStats(null, "today");
     return;
   }
@@ -493,9 +506,17 @@ function startAdminStats() {
     rangeKey = button.dataset.range;
     draw();
   });
-  fetch(`${STORE.catalogueJsonUrl}${join}page=stats&key=${ADMIN_SESSION_HASH}&t=${Date.now()}`, { cache: "no-store" })
+  fetch(`${STORE.catalogueJsonUrl}${join}page=stats&key=${encodeURIComponent(key)}&t=${Date.now()}`, { cache: "no-store" })
     .then((res) => res.json())
-    .then((data) => { report = data; draw(); })
+    .then((data) => {
+      if (!data || data.stats === false) {
+        try { sessionStorage.removeItem("nayra_admin"); } catch (e) { /* ask again */ }
+        location.reload();
+        return;
+      }
+      report = data;
+      draw();
+    })
     .catch(() => { report = null; draw(); });
 }
 
@@ -513,27 +534,32 @@ function initAdmin() {
     try { sessionStorage.removeItem("nayra_admin"); } catch (e) { /* ignore */ }
     location.reload();
   });
-  try {
-    if (sessionStorage.getItem("nayra_admin") === ADMIN_SESSION_HASH) {
-      unlock();
-      return;
-    }
-  } catch (e) { /* ask for the id and password */ }
-  if (!form) return;
+  if (adminSessionKey()) {
+    unlock();
+    return;
+  }
+  if (!form || !STORE.catalogueJsonUrl) return;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const id = String(new FormData(form).get("id") || "").trim();
     const password = String(new FormData(form).get("password") || "");
-    const idHash = sha256Text(id);
-    const passHash = sha256Text(password);
-    if (idHash !== ADMIN_ID_HASH || passHash !== ADMIN_PASS_HASH || sha256Text(`${id}\n${password}`) !== ADMIN_SESSION_HASH) {
-      if (error) error.textContent = "That id or password is not right.";
-      return;
-    }
-    try { sessionStorage.setItem("nayra_admin", ADMIN_SESSION_HASH); } catch (e) { /* this tab still opens */ }
-    form.reset();
+    const key = sha256Text(`${id}\n${password}`);
+    const join = STORE.catalogueJsonUrl.includes("?") ? "&" : "?";
     if (error) error.textContent = "";
-    unlock();
+    fetch(`${STORE.catalogueJsonUrl}${join}page=stats&key=${encodeURIComponent(key)}&t=${Date.now()}`, { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!data || data.stats === false) {
+          if (error) error.textContent = "That id or password is not right.";
+          return;
+        }
+        try { sessionStorage.setItem("nayra_admin", key); } catch (e) { /* this tab still opens */ }
+        form.reset();
+        unlock();
+      })
+      .catch(() => {
+        if (error) error.textContent = "The shop could not check that sign-in.";
+      });
   });
 }
 

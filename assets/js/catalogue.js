@@ -274,6 +274,7 @@ async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId 
   const params = new URLSearchParams(location.search);
   let activeCat = params.get("cat") || "all";
   const activeTag = params.get("tag") || "";
+  if (search) search.value = params.get("q") || "";
 
   if (status === "error") {
     if (grid) grid.innerHTML = statusCard("error");
@@ -355,7 +356,8 @@ async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId 
     const query = (search?.value || "").toLowerCase().trim();
     const visible = items.filter((product) => {
       const matchesCat = activeCat === "all" || product.category === activeCat;
-      const matchesQuery = !query || product.name.toLowerCase().includes(query) || String(product.note || "").toLowerCase().includes(query);
+      const haystack = [product.name, product.note, product.tags, categoryLabel(product.category)].join(" ").toLowerCase();
+      const matchesQuery = !query || haystack.includes(query);
       const matchesTag = !activeTag || matchesFeatured(product, {
         tag: activeTag,
         category: activeTag === "seasonal" ? "seasonal" : "",
