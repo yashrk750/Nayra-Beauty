@@ -625,7 +625,7 @@ dialog.lightbox {
   justify-content: space-around; align-items: stretch;
   min-height: 62px;
   padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-  background: #fff;
+  background: var(--ivory);
   border-top: 1px solid var(--line);
   box-shadow: 0 -12px 28px -22px rgba(16, 35, 63, 0.7);
 }
