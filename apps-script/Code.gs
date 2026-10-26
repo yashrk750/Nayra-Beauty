@@ -46,11 +46,15 @@ var CATEGORY_LABELS = {
 };
 
 function onOpen() {
-  SpreadsheetApp.getUi()
-    .createMenu("Nayra photos")
-    .addItem("Create phone upload form", "setupPhotoForm")
-    .addItem("Set shop sign-in", "askAdminGate")
-    .addToUi();
+  // The script editor has no spreadsheet window, so Run on this function cannot show a menu.
+  // Reload the Google Sheet. The menu appears there.
+  try {
+    SpreadsheetApp.getUi()
+      .createMenu("Nayra photos")
+      .addItem("Create phone upload form", "setupPhotoForm")
+      .addItem("Set shop sign-in", "askAdminGate")
+      .addToUi();
+  } catch (error) {}
 }
 
 function catalogueSheet() {
