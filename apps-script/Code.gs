@@ -10,11 +10,10 @@
  *
  * The first row must be headers. Required: id, name, category, availability.
  * Optional: tags, note, photos, photo, photo1, photo2, photo3, photo4, photo5.
- * Phone photos: deploy this script as a web app (Execute as Me, access Anyone),
- * then run setupPhotoForm. Open the link it shows on your phone. Pick a category,
- * then a product. Add a photo from the gallery or the camera, delete one, or
- * set it as that category's cover. One photo is saved at a time so the script
- * does not run past Google's time limit.
+ * Phone photos: deploy this script as a web app (Execute as Me, access Anyone).
+ * Open photos.html on the shop website (not the Apps Script page) so the phone
+ * camera works. That page talks to this script through ?page=bridge. Gallery
+ * still works on ?page=upload, but Google's iframe blocks the camera there.
  *
  * Visit counts for admin.html are stored in hidden sheets on this spreadsheet.
  * The admin page is not linked from the shop menu.
@@ -107,10 +106,39 @@ function setupPhotoForm() {
   }
   var url = base + "?page=upload";
   Logger.log(url);
+  Logger.log("For the camera, open photos.html on the shop website instead of the Apps Script link.");
   try {
-    SpreadsheetApp.getUi().alert("Open this link on your phone and save it:\n\n" + url);
+    SpreadsheetApp.getUi().alert(
+      "Open photos.html on your shop website for gallery and camera.\n\n" +
+      "The Apps Script link still opens gallery only:\n\n" + url
+    );
   } catch (err) { /* the execution log still has the link */ }
   return url;
+}
+
+function bridgePage() {
+  var html = [
+    "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Nayra bridge</title></head><body>",
+    "<p>Photo bridge</p>",
+    "<script>",
+    "window.addEventListener('message', function(event){",
+    "var msg=event.data;",
+    "if(!msg||msg.nayra!==1||!msg.fn||!msg.id) return;",
+    "var allowed={checkAdmin:1,getUploadData:1,saveProductPhoto:1,deleteProductPhoto:1,setCategoryCover:1};",
+    "if(!allowed[msg.fn]){event.source.postMessage({nayra:1,id:msg.id,ok:false,error:'That action is not allowed.'},event.origin);return;}",
+    "var args=Array.isArray(msg.args)?msg.args:[];",
+    "google.script.run.withSuccessHandler(function(result){",
+    "event.source.postMessage({nayra:1,id:msg.id,ok:true,result:result},event.origin);",
+    "}).withFailureHandler(function(err){",
+    "event.source.postMessage({nayra:1,id:msg.id,ok:false,error:(err&&err.message)?err.message:'The request failed.'},event.origin);",
+    "})[msg.fn].apply(null,args);",
+    "});",
+    "window.parent.postMessage({nayra:1,ready:true},'*');",
+    "</script></body></html>"
+  ].join("");
+  return HtmlService.createHtmlOutput(html)
+    .setTitle("Nayra bridge")
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function escapeHtml(value) {
@@ -384,7 +412,11 @@ function uploadPage() {
     "button{margin-top:8px;border:0;background:#10233F;color:#fff}",
     "button:disabled{opacity:.6}",
     ".row{display:grid;grid-template-columns:1fr 1fr;gap:8px}",
-    ".pick{position:absolute;width:1px;height:1px;opacity:0}",
+    ".file-btn{position:relative;display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:8px;border-radius:10px;background:#10233F;color:#fff;font-size:16px;font-weight:600;text-align:center;overflow:hidden}",
+    ".file-btn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:0;cursor:pointer}",
+    ".file-btn.is-off{opacity:.6;pointer-events:none}",
+    ".remember{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:600}",
+    ".remember input{width:auto;margin:0}",
     "#coverImg{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#10233F;display:block}",
     "#coverImg[hidden],#coverEmpty[hidden]{display:none}",
     ".grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}",
@@ -397,22 +429,25 @@ function uploadPage() {
     "#msg{min-height:1.5em}",
     "</style></head><body><main>",
     "<h1>Category photos</h1>",
-    "<p>Sign in, then pick a category and a product. Add a picture from your gallery or camera. The pictures already in that category are shown below.</p>",
-    "<div id=\"gate\"><label for=\"shopId\">Id</label><input id=\"shopId\" autocomplete=\"username\"><label for=\"shopPass\">Password</label><input id=\"shopPass\" type=\"password\" autocomplete=\"current-password\"><button id=\"signIn\" type=\"button\">Sign in</button></div>",
+    "<p><strong>Camera tip:</strong> Google blocks the camera inside this page. Open <code>photos.html</code> on your shop website to take a photo. Gallery still works here.</p>",
+    "<p>Sign in, then pick a category and a product. Add a picture from your gallery. The pictures already in that category are shown below.</p>",
+    "<div id=\"gate\">",
+    "<label for=\"shopId\">Id</label><input id=\"shopId\" autocomplete=\"username\">",
+    "<label for=\"shopPass\">Password</label><input id=\"shopPass\" type=\"password\" autocomplete=\"current-password\">",
+    "<label class=\"remember\" for=\"rememberMe\"><input id=\"rememberMe\" type=\"checkbox\"> Remember me on this phone</label>",
+    "<button id=\"signIn\" type=\"button\">Sign in</button>",
+    "</div>",
     "<div id=\"studio\" hidden>",
     "<label for=\"category\">Category</label><select id=\"category\"></select>",
     "<h2>Category cover</h2><img id=\"coverImg\" alt=\"\" hidden><p id=\"coverEmpty\">No cover yet. Use Set as cover on a photo below.</p>",
     "<label for=\"product\">Product</label><select id=\"product\"></select>",
-    "<div class=\"row\">",
-    "<button id=\"galleryBtn\" type=\"button\">Choose from gallery</button>",
-    "<button id=\"cameraBtn\" type=\"button\">Take a photo</button>",
-    "</div>",
-    "<input id=\"gallery\" class=\"pick\" type=\"file\" accept=\"image/*\" multiple>",
-    "<input id=\"camera\" class=\"pick\" type=\"file\" accept=\"image/*\" capture=\"environment\">",
+    "<label class=\"file-btn\">Choose from gallery<input id=\"gallery\" type=\"file\" accept=\"image/*\" multiple></label>",
+    "<p>To take a new photo with the camera, open <code>photos.html</code> on the shop site.</p>",
     "<h2>Photos in this category</h2><div id=\"photos\" class=\"grid\"></div>",
     "</div><p id=\"msg\"></p>",
     "<script>",
     "var board=null, shopId='', shopPass='';",
+    "var ID_KEY='nayra_up_id', PASS_KEY='nayra_up_pass', REMEMBER_KEY='nayra_up_remember';",
     "function esc(value){return String(value||'').replace(/[&<>\"]/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch];});}",
     "function say(text){document.getElementById('msg').textContent=text||'';}",
     "function selectedCategory(){return document.getElementById('category').value;}",
@@ -459,30 +494,30 @@ function uploadPage() {
     "canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);",
     "resolve({name:'photo.jpg',mime:'image/jpeg',data:canvas.toDataURL('image/jpeg',0.72).split(',')[1]});",
     "}; img.src=reader.result;}; reader.readAsDataURL(file);});}",
+    "function setPicksEnabled(on){",
+    "Array.prototype.forEach.call(document.querySelectorAll('.file-btn'),function(label){label.classList.toggle('is-off',!on);});",
+    "Array.prototype.forEach.call(document.querySelectorAll('button'),function(button){button.disabled=!on;});",
+    "}",
     "function uploadList(fileList){",
     "var files=Array.prototype.slice.call(fileList||[]);",
     "if(!files.length){say('Choose at least one photo.');return;}",
     "if(!selectedProduct()){say('Choose a product.');return;}",
-    "var buttons=document.querySelectorAll('button');",
-    "Array.prototype.forEach.call(buttons,function(button){button.disabled=true;});",
+    "setPicksEnabled(false);",
     "var index=0;",
     "function next(){",
-    "if(index>=files.length){Array.prototype.forEach.call(buttons,function(button){button.disabled=false;});refresh('Saved.');return;}",
+    "if(index>=files.length){setPicksEnabled(true);refresh('Saved.');return;}",
     "say('Uploading '+(index+1)+' of '+files.length+'…');",
     "shrink(files[index]).then(function(payload){",
     "google.script.run.withSuccessHandler(function(){index++;next();}).withFailureHandler(function(err){",
-    "Array.prototype.forEach.call(buttons,function(button){button.disabled=false;});",
+    "setPicksEnabled(true);",
     "say(err&&err.message?err.message:'That photo could not be saved. Try one picture.');",
     "}).saveProductPhoto(shopId,shopPass,selectedProduct(),payload);",
-    "}).catch(function(){Array.prototype.forEach.call(buttons,function(button){button.disabled=false;});say('That photo could not be read.');});",
+    "}).catch(function(){setPicksEnabled(true);say('That photo could not be read.');});",
     "}",
     "next();",
     "}",
     "document.getElementById('category').onchange=function(){fillProducts();draw();};",
-    "document.getElementById('galleryBtn').onclick=function(){document.getElementById('gallery').click();};",
-    "document.getElementById('cameraBtn').onclick=function(){document.getElementById('camera').click();};",
     "document.getElementById('gallery').onchange=function(event){uploadList(event.target.files);event.target.value='';};",
-    "document.getElementById('camera').onchange=function(event){uploadList(event.target.files);event.target.value='';};",
     "document.getElementById('photos').onclick=function(event){",
     "var button=event.target.closest('button'); if(!button) return;",
     "var url=button.getAttribute('data-url');",
@@ -497,21 +532,46 @@ function uploadPage() {
     "}",
     "};",
     "function openStudio(){document.getElementById('gate').hidden=true;document.getElementById('studio').hidden=false;refresh('');}",
+    "function clearSavedSignIn(){",
+    "try{sessionStorage.removeItem(ID_KEY);sessionStorage.removeItem(PASS_KEY);}catch(e){}",
+    "try{localStorage.removeItem(ID_KEY);localStorage.removeItem(PASS_KEY);localStorage.removeItem(REMEMBER_KEY);}catch(e){}",
+    "}",
+    "function saveSignIn(remember){",
+    "try{sessionStorage.setItem(ID_KEY,shopId);sessionStorage.setItem(PASS_KEY,shopPass);}catch(e){}",
+    "try{",
+    "if(remember){localStorage.setItem(ID_KEY,shopId);localStorage.setItem(PASS_KEY,shopPass);localStorage.setItem(REMEMBER_KEY,'1');}",
+    "else{localStorage.removeItem(ID_KEY);localStorage.removeItem(PASS_KEY);localStorage.removeItem(REMEMBER_KEY);}",
+    "}catch(e){}",
+    "}",
+    "function loadSavedSignIn(){",
+    "var remember=false;",
+    "try{remember=localStorage.getItem(REMEMBER_KEY)==='1';}catch(e){}",
+    "document.getElementById('rememberMe').checked=remember;",
+    "try{",
+    "if(remember){shopId=localStorage.getItem(ID_KEY)||'';shopPass=localStorage.getItem(PASS_KEY)||'';}",
+    "if(!shopId||!shopPass){shopId=sessionStorage.getItem(ID_KEY)||'';shopPass=sessionStorage.getItem(PASS_KEY)||'';}",
+    "}catch(e){}",
+    "if(shopId) document.getElementById('shopId').value=shopId;",
+    "if(shopPass) document.getElementById('shopPass').value=shopPass;",
+    "}",
     "function signIn(){",
     "shopId=document.getElementById('shopId').value.trim();",
     "shopPass=document.getElementById('shopPass').value;",
+    "var remember=document.getElementById('rememberMe').checked;",
     "google.script.run.withSuccessHandler(function(){",
-    "try{sessionStorage.setItem('nayra_up_id',shopId);sessionStorage.setItem('nayra_up_pass',shopPass);}catch(e){}",
+    "saveSignIn(remember);",
     "openStudio();",
     "}).withFailureHandler(function(err){say(err&&err.message?err.message:'That id or password is not right.');}).checkAdmin(shopId,shopPass);",
     "}",
     "document.getElementById('signIn').onclick=signIn;",
-    "try{shopId=sessionStorage.getItem('nayra_up_id')||'';shopPass=sessionStorage.getItem('nayra_up_pass')||'';}catch(e){}",
-    "if(shopId&&shopPass){google.script.run.withSuccessHandler(openStudio).withFailureHandler(function(){shopPass='';}).checkAdmin(shopId,shopPass);}else{say('Sign in to add or remove photos.');}",
+    "loadSavedSignIn();",
+    "if(shopId&&shopPass){google.script.run.withSuccessHandler(openStudio).withFailureHandler(function(){shopPass='';clearSavedSignIn();say('Sign in to add or remove photos.');}).checkAdmin(shopId,shopPass);}else{say('Sign in to add or remove photos.');}",
     "</script></main></body></html>"
   ].join("");
   return HtmlService.createHtmlOutput(html).setTitle("Nayra photos");
 }
+
+
 
 function appendPhotosToRow(productId, urls) {
   if (!productId || !urls.length) return;
@@ -727,6 +787,7 @@ function readShopStats() {
 
 function doGet(e) {
   var page = e && e.parameter ? String(e.parameter.page || "") : "";
+  if (page === "bridge") return bridgePage();
   if (page === "upload") return uploadPage();
   if (page === "track") {
     try { recordTrack(e.parameter || {}); } catch (err) { /* a missed count should not break the shop */ }

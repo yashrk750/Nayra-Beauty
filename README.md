@@ -51,9 +51,11 @@ A new word in the category column becomes its own category on the shop and on th
 
 ## Photos from a phone
 
-The photo page is `catalogueJsonUrl` in `config.js`, with `?page=upload` on the end. The address must contain `/exec`. An address that contains `/dev` or `/u/` opens only for the Google account that owns the script. Another phone should open the `/exec` link in a private tab and stay signed out of Google. Sign in on that page with the shop id and password, not with a Google account.
+Open **`photos.html` on the shop website** (for example `https://your-site/photos.html` or `http://127.0.0.1:8765/photos.html`). Do not use the Apps Script `?page=upload` link for the camera — Google’s page blocks the camera inside its iframe. Gallery can still work there, but **Take a photo** needs `photos.html`.
 
-On that page, pick the category and the product, then **Choose from gallery** or **Take a photo**. Photos already in the category are listed underneath, with **Delete** and **Set as cover**. The cover is the picture on that category's card on the home page.
+Sign in with the shop id and password. Tick **Remember me on this phone** if you want that phone to keep the sign-in. Pick the category and the product, then **Choose from gallery** or **Take a photo**. Allow camera access when the phone asks. Photos already in the category are listed underneath, with **Delete** and **Set as cover**. The cover is the picture on that category's card on the home page.
+
+`photos.html` talks to `catalogueJsonUrl` through `?page=bridge`. After you change `Code.gs`, paste it into Apps Script and deploy a new web app version.
 
 The first time this is set up:
 

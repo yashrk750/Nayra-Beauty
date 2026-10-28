@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10233F">
+<meta name="robots" content="noindex, nofollow">
+<title>Category photos — Nayra Beauty</title>
+<link rel="icon" href="assets/img/logo.jpg">
+<style>
+  :root { --navy:#10233F; --ivory:#F6F3EE; --line:#E4DDD4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", sans-serif; background: var(--ivory); color: var(--navy); }
+  main { max-width: 36rem; margin: 0 auto; padding: 24px 16px 80px; }
+  h1 { font-size: 1.6rem; margin: 0 0 8px; }
+  h2 { font-size: 1.05rem; margin: 22px 0 8px; }
+  p { line-height: 1.5; }
+  label { display: block; font-weight: 600; margin-top: 18px; }
+  select, button, input[type="text"], input[type="password"] {
+    width: 100%; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid var(--line);
+  }
+  input[type="text"], input[type="password"], select { background: #fff; margin-top: 8px; }
+  button, .file-btn {
+    margin-top: 8px; border: 0; background: var(--navy); color: #fff; font-weight: 600; cursor: pointer;
+  }
+  button:disabled, .file-btn.is-off { opacity: 0.6; pointer-events: none; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .file-btn {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    min-height: 48px; border-radius: 10px; overflow: hidden; text-align: center;
+  }
+  .file-btn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 0; cursor: pointer; }
+  .remember { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-weight: 600; }
+  .remember input { width: auto; margin: 0; }
+  #live {
+    width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px;
+    background: var(--navy); display: block; margin-top: 12px;
+  }
+  #cameraBox[hidden], #coverImg[hidden], #coverEmpty[hidden], #studio[hidden], #gate[hidden] { display: none; }
+  #coverImg { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--navy); display: block; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--navy); }
+  .card p { margin: 8px 10px 0; font-size: 13px; }
+  .card button { width: calc(100% - 20px); margin: 8px 10px; }
+  .ghost { background: #fff !important; color: var(--navy) !important; border: 1px solid var(--line) !important; }
+  .danger { background: #fff !important; color: #8A2E2E !important; border: 1px solid var(--line) !important; }
+  #msg { min-height: 1.5em; margin-top: 16px; }
+  #bridge { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; }
+  .note { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+</style>
+</head>
+<body data-page="photos">
+<main>
+  <h1>Category photos</h1>
+  <p class="note">This page is on the shop website, so the phone camera can open. Sign in with the shop id and password.</p>
+
+  <div id="gate">
+    <label for="shopId">Id</label>
+    <input id="shopId" autocomplete="username">
+    <label for="shopPass">Password</label>
+    <input id="shopPass" type="password" autocomplete="current-password">
+    <label class="remember" for="rememberMe"><input id="rememberMe" type="checkbox"> Remember me on this phone</label>
+    <button id="signIn" type="button">Sign in</button>
+  </div>
+
+  <div id="studio" hidden>
+    <label for="category">Category</label>
+    <select id="category"></select>
+
+    <h2>Category cover</h2>
+    <img id="coverImg" alt="" hidden>
+    <p id="coverEmpty">No cover yet. Use Set as cover on a photo below.</p>
+
+    <label for="product">Product</label>
+    <select id="product"></select>
+
+    <div class="row">
+      <label class="file-btn">Choose from gallery<input id="gallery" type="file" accept="image/*" multiple></label>
+      <button id="cameraBtn" type="button">Take a photo</button>
+    </div>
+
+    <div id="cameraBox" hidden>
+      <video id="live" playsinline autoplay muted></video>
+      <div class="row">
+        <button id="snapBtn" type="button">Capture</button>
+        <button id="closeCamBtn" type="button" class="ghost">Close camera</button>
+      </div>
+    </div>
+
+    <h2>Photos in this category</h2>
+    <div id="photos" class="grid"></div>
+  </div>
+
+  <p id="msg"></p>
+</main>
+<iframe id="bridge" title="Photo bridge"></iframe>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/photos.js"></script>
+</body>
+</html>

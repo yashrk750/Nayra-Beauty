@@ -31,6 +31,10 @@ function waIcon(size = 18) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.06-1.33A10 10 0 1 0 12 2Z" fill="currentColor" opacity=".18"/><path d="M17 14.3c-.3-.15-1.8-.9-2.1-1-.28-.1-.48-.15-.68.15-.2.3-.78 1-.96 1.2-.17.2-.35.22-.65.07-.3-.15-1.24-.46-2.36-1.47-.87-.78-1.46-1.74-1.63-2.04-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.68-1.64-.94-2.25-.25-.6-.5-.5-.68-.51h-.58c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.87 1.22 3.07.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.62.71.23 1.36.2 1.87.12.57-.09 1.8-.73 2.05-1.44.25-.71.25-1.31.17-1.44-.07-.13-.27-.2-.57-.35Z" fill="currentColor"/></svg>`;
 }
 
+function igIcon(size = 18) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.8"/><circle cx="17.2" cy="6.8" r="1.15" fill="currentColor"/></svg>`;
+}
+
 function renderHours(targetId, modifier) {
   const el = document.getElementById(targetId);
   if (!el) return;
@@ -173,7 +177,11 @@ function renderAppBar(activeKey) {
 function renderWaFloat() {
   const el = document.getElementById("wa-float");
   if (!el) return;
-  el.innerHTML = `<a class="wa-float" href="${waLink("Hi Nayra Beauty! I have a question.")}" target="_blank" rel="noopener">${waIcon(20)} <span>Chat on WhatsApp</span></a>`;
+  const ig = STORE.instagram
+    ? `<a class="ig-float" href="${escapeHtml(STORE.instagram)}" target="_blank" rel="noopener">${igIcon(20)} <span>Instagram</span></a>`
+    : "";
+  el.classList.add("float-actions");
+  el.innerHTML = `${ig}<a class="wa-float" href="${waLink("Hi Nayra Beauty! I have a question.")}" target="_blank" rel="noopener">${waIcon(20)} <span>Chat on WhatsApp</span></a>`;
 }
 
 function fullAddress() {
@@ -405,9 +413,7 @@ function sheetEditUrl() {
 }
 
 function uploadPageUrl() {
-  if (!STORE.catalogueJsonUrl) return "";
-  const join = STORE.catalogueJsonUrl.includes("?") ? "&" : "?";
-  return `${STORE.catalogueJsonUrl}${join}page=upload`;
+  try { return new URL("photos.html", location.href).href; } catch (e) { return "photos.html"; }
 }
 
 function formatCount(value) {
@@ -625,7 +631,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   const start = PAGE_INIT[page];
   if (start) start();
-  if (page !== "admin") {
+  if (page !== "admin" && page !== "photos") {
     trackShopVisit();
     document.addEventListener("click", trackShopClick);
   }
