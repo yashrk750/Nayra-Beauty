@@ -53,7 +53,7 @@ A new word in the category column becomes its own category on the shop and on th
 
 Open **`photos.html` on the shop website** (for example `https://your-site/photos.html` or `http://127.0.0.1:8765/photos.html`). Do not use the Apps Script `?page=upload` link for the camera — Google’s page blocks the camera inside its iframe. Gallery can still work there, but **Take a photo** needs `photos.html`.
 
-Sign in with the shop id and password. Tick **Remember me on this phone** if you want that phone to keep the sign-in. Pick the category and the product, then **Choose from gallery** or **Take a photo**. Allow camera access when the phone asks. Photos already in the category are listed underneath, with **Delete** and **Set as cover**. The cover is the picture on that category's card on the home page.
+Sign in with the shop id and password. Tick **Remember me on this phone** if you want that phone to keep the sign-in. Pick the category and the product, then **Choose from gallery** or **Take a photo**. Take a photo opens the phone’s own camera app (not a small camera box on the page). Photos already in the category are listed underneath, with **Delete** and **Set as cover**. The cover is the picture on that category's card on the home page.
 
 `photos.html` signs in and uploads through the web app URL in `catalogueJsonUrl` (`doPost`). After you change `Code.gs`, paste it into Apps Script and deploy a new web app version, or sign-in on `photos.html` will fail.
 

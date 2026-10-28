@@ -1,4 +1,4 @@
-/* Phone photo page — talks to Apps Script with doPost (no iframe bridge). */
+/* Phone photo page — native camera/gallery via file inputs, Apps Script doPost. */
 
 const ID_KEY = "nayra_up_id";
 const PASS_KEY = "nayra_up_pass";
@@ -7,7 +7,6 @@ const REMEMBER_KEY = "nayra_up_remember";
 let board = null;
 let shopId = "";
 let shopPass = "";
-let cameraStream = null;
 
 function esc(value) {
   return String(value || "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
@@ -146,27 +145,6 @@ function shrink(file) {
   });
 }
 
-function shrinkDataUrl(dataUrl) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onerror = reject;
-    img.onload = () => {
-      const max = 1000;
-      const scale = Math.min(1, max / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve({
-        name: "photo.jpg",
-        mime: "image/jpeg",
-        data: canvas.toDataURL("image/jpeg", 0.72).split(",")[1],
-      });
-    };
-    img.src = dataUrl;
-  });
-}
-
 async function uploadList(fileList) {
   const files = Array.prototype.slice.call(fileList || []);
   if (!files.length) {
@@ -174,7 +152,7 @@ async function uploadList(fileList) {
     return;
   }
   if (!selectedProduct()) {
-    say("Choose a product.");
+    say("Choose a product first, then take or choose a photo.");
     return;
   }
   setBusy(true);
@@ -184,73 +162,6 @@ async function uploadList(fileList) {
       const payload = await shrink(files[index]);
       await api("upload", { productId: selectedProduct(), file: payload });
     }
-    await refresh("Saved.");
-  } catch (err) {
-    say(err && err.message ? err.message : "That photo could not be saved.");
-  } finally {
-    setBusy(false);
-  }
-}
-
-function stopCamera() {
-  if (cameraStream) {
-    cameraStream.getTracks().forEach((track) => track.stop());
-    cameraStream = null;
-  }
-  const video = document.getElementById("live");
-  if (video) video.srcObject = null;
-  const box = document.getElementById("cameraBox");
-  if (box) box.hidden = true;
-}
-
-async function openCamera() {
-  if (!selectedProduct()) {
-    say("Choose a product first.");
-    return;
-  }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    say("This phone browser cannot open the camera here. Use Choose from gallery after taking a photo in the Camera app.");
-    return;
-  }
-  try {
-    stopCamera();
-    cameraStream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: {
-        facingMode: { ideal: "environment" },
-        width: { ideal: 1280 },
-        height: { ideal: 1280 },
-      },
-    });
-    document.getElementById("live").srcObject = cameraStream;
-    document.getElementById("cameraBox").hidden = false;
-    say("Point at the product, then tap Capture.");
-  } catch (err) {
-    stopCamera();
-    say("The camera could not be opened. Allow camera access, or take a photo in the Camera app and use Choose from gallery.");
-  }
-}
-
-async function captureFrame() {
-  const video = document.getElementById("live");
-  if (!video.videoWidth) {
-    say("Wait for the camera picture to appear, then tap Capture.");
-    return;
-  }
-  if (!selectedProduct()) {
-    say("Choose a product first.");
-    return;
-  }
-  const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  canvas.getContext("2d").drawImage(video, 0, 0);
-  setBusy(true);
-  try {
-    say("Uploading…");
-    const payload = await shrinkDataUrl(canvas.toDataURL("image/jpeg", 0.92));
-    await api("upload", { productId: selectedProduct(), file: payload });
-    stopCamera();
     await refresh("Saved.");
   } catch (err) {
     say(err && err.message ? err.message : "That photo could not be saved.");
@@ -340,12 +251,16 @@ function bindUi() {
     uploadList(event.target.files);
     event.target.value = "";
   };
-  document.getElementById("cameraBtn").onclick = openCamera;
-  document.getElementById("snapBtn").onclick = captureFrame;
-  document.getElementById("closeCamBtn").onclick = () => {
-    stopCamera();
-    say("");
+  document.getElementById("camera").onchange = (event) => {
+    uploadList(event.target.files);
+    event.target.value = "";
   };
+  document.getElementById("camera").addEventListener("click", (event) => {
+    if (!selectedProduct()) {
+      event.preventDefault();
+      say("Choose a product first, then take a photo.");
+    }
+  });
   document.getElementById("photos").onclick = async (event) => {
     const button = event.target.closest("button");
     if (!button) return;
