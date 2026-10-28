@@ -11,9 +11,9 @@
  * The first row must be headers. Required: id, name, category, availability.
  * Optional: tags, note, photos, photo, photo1, photo2, photo3, photo4, photo5.
  * Phone photos: deploy this script as a web app (Execute as Me, access Anyone).
- * Open photos.html on the shop website (not the Apps Script page) so the phone
- * camera works. That page talks to this script through ?page=bridge. Gallery
- * still works on ?page=upload, but Google's iframe blocks the camera there.
+ * Prefer photos.html on the shop website for the camera (it uses doPost).
+ * ?page=upload still has gallery and a Take a photo control; the camera may be
+ * blocked inside Google's iframe on some phones.
  *
  * Visit counts for admin.html are stored in hidden sheets on this spreadsheet.
  * The admin page is not linked from the shop menu.
@@ -429,8 +429,7 @@ function uploadPage() {
     "#msg{min-height:1.5em}",
     "</style></head><body><main>",
     "<h1>Category photos</h1>",
-    "<p><strong>Camera tip:</strong> Google blocks the camera inside this page. Open <code>photos.html</code> on your shop website to take a photo. Gallery still works here.</p>",
-    "<p>Sign in, then pick a category and a product. Add a picture from your gallery. The pictures already in that category are shown below.</p>",
+    "<p>Sign in, then pick a category and a product. Use the gallery, or take a photo. If Take a photo does nothing on this Google page, open <code>photos.html</code> on the shop website instead.</p>",
     "<div id=\"gate\">",
     "<label for=\"shopId\">Id</label><input id=\"shopId\" autocomplete=\"username\">",
     "<label for=\"shopPass\">Password</label><input id=\"shopPass\" type=\"password\" autocomplete=\"current-password\">",
@@ -441,8 +440,10 @@ function uploadPage() {
     "<label for=\"category\">Category</label><select id=\"category\"></select>",
     "<h2>Category cover</h2><img id=\"coverImg\" alt=\"\" hidden><p id=\"coverEmpty\">No cover yet. Use Set as cover on a photo below.</p>",
     "<label for=\"product\">Product</label><select id=\"product\"></select>",
+    "<div class=\"row\">",
     "<label class=\"file-btn\">Choose from gallery<input id=\"gallery\" type=\"file\" accept=\"image/*\" multiple></label>",
-    "<p>To take a new photo with the camera, open <code>photos.html</code> on the shop site.</p>",
+    "<label class=\"file-btn\">Take a photo<input id=\"camera\" type=\"file\" accept=\"image/jpeg,image/png,image/webp,image/*\" capture=\"environment\"></label>",
+    "</div>",
     "<h2>Photos in this category</h2><div id=\"photos\" class=\"grid\"></div>",
     "</div><p id=\"msg\"></p>",
     "<script>",
@@ -518,6 +519,7 @@ function uploadPage() {
     "}",
     "document.getElementById('category').onchange=function(){fillProducts();draw();};",
     "document.getElementById('gallery').onchange=function(event){uploadList(event.target.files);event.target.value='';};",
+    "document.getElementById('camera').onchange=function(event){uploadList(event.target.files);event.target.value='';};",
     "document.getElementById('photos').onclick=function(event){",
     "var button=event.target.closest('button'); if(!button) return;",
     "var url=button.getAttribute('data-url');",
@@ -783,6 +785,46 @@ function readShopStats() {
     days: filledDays(rows, today, 14),
     pages: readPageTotals(shiftShopDate(today, -29)),
   };
+}
+
+function doPost(e) {
+  var body = {};
+  try {
+    body = JSON.parse((e.postData && e.postData.contents) || "{}");
+  } catch (err) {
+    return json({ ok: false, error: "Bad request." });
+  }
+  var action = String(body.action || "").toLowerCase();
+  try {
+    if (action === "check") {
+      assertAdmin(body.id, body.password);
+      return json({ ok: true });
+    }
+    if (action === "data") {
+      assertAdmin(body.id, body.password);
+      var data = getUploadData();
+      data.ok = true;
+      return json(data);
+    }
+    if (action === "upload") {
+      var saved = saveProductPhoto(body.id, body.password, body.productId, body.file);
+      saved.ok = true;
+      return json(saved);
+    }
+    if (action === "delete") {
+      var removed = deleteProductPhoto(body.id, body.password, body.productId, body.url);
+      removed.ok = true;
+      return json(removed);
+    }
+    if (action === "cover") {
+      var cover = setCategoryCover(body.id, body.password, body.category, body.url);
+      cover.ok = true;
+      return json(cover);
+    }
+    return json({ ok: false, error: "Unknown action." });
+  } catch (err) {
+    return json({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
 }
 
 function doGet(e) {

@@ -1,4 +1,4 @@
-/* Phone photo page — camera works here because this is not the Apps Script iframe. */
+/* Phone photo page — talks to Apps Script with doPost (no iframe bridge). */
 
 const ID_KEY = "nayra_up_id";
 const PASS_KEY = "nayra_up_pass";
@@ -7,10 +7,7 @@ const REMEMBER_KEY = "nayra_up_remember";
 let board = null;
 let shopId = "";
 let shopPass = "";
-let bridgeReady = false;
-let bridgeQueue = [];
 let cameraStream = null;
-let pending = new Map();
 
 function esc(value) {
   return String(value || "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
@@ -28,48 +25,39 @@ function selectedProduct() {
   return document.getElementById("product").value;
 }
 
-function bridgeSrc() {
-  const base = String(STORE.catalogueJsonUrl || "").trim();
-  if (!base) return "";
-  return `${base}${base.includes("?") ? "&" : "?"}page=bridge`;
+function scriptUrl() {
+  return String(STORE.catalogueJsonUrl || "").trim();
 }
 
-function callBridge(fn, args) {
-  return new Promise((resolve, reject) => {
-    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    pending.set(id, { resolve, reject });
-    const send = () => {
-      const frame = document.getElementById("bridge");
-      if (!frame || !frame.contentWindow) {
-        pending.delete(id);
-        reject(new Error("The photo bridge is not ready. Check catalogueJsonUrl."));
-        return;
-      }
-      frame.contentWindow.postMessage({ nayra: 1, id, fn, args }, "*");
-    };
-    if (bridgeReady) send();
-    else bridgeQueue.push(send);
-    window.setTimeout(() => {
-      if (!pending.has(id)) return;
-      pending.delete(id);
-      reject(new Error("The shop script did not answer. Paste the latest Code.gs and deploy a new version."));
-    }, 45000);
-  });
-}
-
-function onBridgeMessage(event) {
-  const msg = event.data;
-  if (!msg || msg.nayra !== 1) return;
-  if (msg.ready) {
-    bridgeReady = true;
-    bridgeQueue.splice(0).forEach((fn) => fn());
-    return;
+async function api(action, extra) {
+  const url = scriptUrl();
+  if (!url) throw new Error("Set catalogueJsonUrl in assets/js/config.js.");
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(Object.assign({
+        action,
+        id: shopId,
+        password: shopPass,
+      }, extra || {})),
+      redirect: "follow",
+    });
+  } catch (err) {
+    throw new Error("Could not reach the shop script. Check the internet connection and catalogueJsonUrl.");
   }
-  if (!msg.id || !pending.has(msg.id)) return;
-  const job = pending.get(msg.id);
-  pending.delete(msg.id);
-  if (msg.ok) job.resolve(msg.result);
-  else job.reject(new Error(msg.error || "The request failed."));
+  const text = await response.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (err) {
+    throw new Error("The shop script did not answer. Paste the latest Code.gs into Apps Script and deploy a new version.");
+  }
+  if (!data || data.ok === false) {
+    throw new Error((data && data.error) || "The request failed.");
+  }
+  return data;
 }
 
 function fillCategories() {
@@ -120,7 +108,7 @@ function draw() {
 }
 
 async function refresh(message) {
-  board = await callBridge("getUploadData", []);
+  board = await api("data");
   fillCategories();
   fillProducts();
   draw();
@@ -194,7 +182,7 @@ async function uploadList(fileList) {
     for (let index = 0; index < files.length; index += 1) {
       say(`Uploading ${index + 1} of ${files.length}…`);
       const payload = await shrink(files[index]);
-      await callBridge("saveProductPhoto", [shopId, shopPass, selectedProduct(), payload]);
+      await api("upload", { productId: selectedProduct(), file: payload });
     }
     await refresh("Saved.");
   } catch (err) {
@@ -210,8 +198,9 @@ function stopCamera() {
     cameraStream = null;
   }
   const video = document.getElementById("live");
-  video.srcObject = null;
-  document.getElementById("cameraBox").hidden = true;
+  if (video) video.srcObject = null;
+  const box = document.getElementById("cameraBox");
+  if (box) box.hidden = true;
 }
 
 async function openCamera() {
@@ -233,8 +222,7 @@ async function openCamera() {
         height: { ideal: 1280 },
       },
     });
-    const video = document.getElementById("live");
-    video.srcObject = cameraStream;
+    document.getElementById("live").srcObject = cameraStream;
     document.getElementById("cameraBox").hidden = false;
     say("Point at the product, then tap Capture.");
   } catch (err) {
@@ -261,7 +249,7 @@ async function captureFrame() {
   try {
     say("Uploading…");
     const payload = await shrinkDataUrl(canvas.toDataURL("image/jpeg", 0.92));
-    await callBridge("saveProductPhoto", [shopId, shopPass, selectedProduct(), payload]);
+    await api("upload", { productId: selectedProduct(), file: payload });
     stopCamera();
     await refresh("Saved.");
   } catch (err) {
@@ -274,7 +262,7 @@ async function captureFrame() {
 function openStudio() {
   document.getElementById("gate").hidden = true;
   document.getElementById("studio").hidden = false;
-  refresh("");
+  refresh("").catch((err) => say(err && err.message ? err.message : "The photos could not be loaded."));
 }
 
 function clearSavedSignIn() {
@@ -329,12 +317,16 @@ async function signIn() {
   shopId = document.getElementById("shopId").value.trim();
   shopPass = document.getElementById("shopPass").value;
   const remember = document.getElementById("rememberMe").checked;
+  setBusy(true);
+  say("Signing in…");
   try {
-    await callBridge("checkAdmin", [shopId, shopPass]);
+    await api("check");
     saveSignIn(remember);
     openStudio();
   } catch (err) {
     say(err && err.message ? err.message : "That id or password is not right.");
+  } finally {
+    setBusy(false);
   }
 }
 
@@ -362,7 +354,7 @@ function bindUi() {
       if (button.getAttribute("data-act") === "cover") {
         button.disabled = true;
         say("Saving the cover…");
-        await callBridge("setCategoryCover", [shopId, shopPass, selectedCategory(), url]);
+        await api("cover", { category: selectedCategory(), url });
         await refresh("Cover saved.");
         return;
       }
@@ -370,7 +362,7 @@ function bindUi() {
         if (!confirm("Remove this photo?")) return;
         button.disabled = true;
         say("Removing…");
-        await callBridge("deleteProductPhoto", [shopId, shopPass, button.getAttribute("data-id"), url]);
+        await api("delete", { productId: button.getAttribute("data-id"), url });
         await refresh("Photo removed.");
       }
     } catch (err) {
@@ -383,22 +375,19 @@ function bindUi() {
 async function start() {
   bindUi();
   loadSavedSignIn();
-  window.addEventListener("message", onBridgeMessage);
-  const src = bridgeSrc();
-  if (!src) {
+  if (!scriptUrl()) {
     say("Set catalogueJsonUrl in assets/js/config.js, then open this page again.");
     return;
   }
-  document.getElementById("bridge").src = src;
-  say("Connecting to the shop script…");
   if (shopId && shopPass) {
+    say("Signing in…");
     try {
-      await callBridge("checkAdmin", [shopId, shopPass]);
+      await api("check");
       openStudio();
     } catch (err) {
       shopPass = "";
       clearSavedSignIn();
-      say("Sign in to add or remove photos.");
+      say(err && err.message ? err.message : "Sign in to add or remove photos.");
     }
   } else {
     say("Sign in to add or remove photos.");

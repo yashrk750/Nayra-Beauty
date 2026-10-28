@@ -55,7 +55,7 @@ Open **`photos.html` on the shop website** (for example `https://your-site/photo
 
 Sign in with the shop id and password. Tick **Remember me on this phone** if you want that phone to keep the sign-in. Pick the category and the product, then **Choose from gallery** or **Take a photo**. Allow camera access when the phone asks. Photos already in the category are listed underneath, with **Delete** and **Set as cover**. The cover is the picture on that category's card on the home page.
 
-`photos.html` talks to `catalogueJsonUrl` through `?page=bridge`. After you change `Code.gs`, paste it into Apps Script and deploy a new web app version.
+`photos.html` signs in and uploads through the web app URL in `catalogueJsonUrl` (`doPost`). After you change `Code.gs`, paste it into Apps Script and deploy a new web app version, or sign-in on `photos.html` will fail.
 
 The first time this is set up:
 
