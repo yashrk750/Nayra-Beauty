@@ -10,10 +10,10 @@ const STORE = {
   description: "Nayra Beauty, Kamothe, Navi Mumbai — bangles, purses and bags, imitation jewellery, cosmetics and hair accessories. Message us on WhatsApp or visit the shop.",
   city: "Kamothe, Navi Mumbai, Maharashtra",
   address: "Shop no. 14, Vaikunth CHS, Sector-19, Kamothe",
-  /* Replace this short link with the normal Google Maps directions link for the shop. */
-  mapsUrl: "https://www.google.com/maps/place/Nayra+Beauty/@19.015868,73.0926864,18z/data=!4m6!3m5!1s0x3be7e97f14edec9f:0x11e42b15ca9ecdda!8m2!3d19.0145895!4d73.0918636!16s%2Fg%2F11nqfkfvc8?entry=ttu&g_ep=EgoyMDI2MTAyOC4wIKXMDSoASAFQAw%3D%3D",
-  /* Paste the iframe src from Google Maps → Share → Embed a map. Leave blank until you have it. */
-  mapsEmbedUrl: "",
+  /* Directions / open in Google Maps — official Nayra Beauty place pin. */
+  mapsUrl: "https://www.google.com/maps/place/Nayra+Beauty/@19.0145895,73.0918636,17z/data=!4m6!3m5!1s0x3be7e97f14edec9f:0x11e42b15ca9ecdda!8m2!3d19.0145895!4d73.0918636!16s%2Fg%2F11nqfkfvc8",
+  /* Embedded map on the Visit page — same place pin (not a plain address search). */
+  mapsEmbedUrl: "https://www.google.com/maps?q=Nayra+Beauty&ll=19.0145895,73.0918636&z=17&output=embed",
   /* Live site address, no trailing slash. Used later for link previews. Example: https://nayrabeauty.netlify.app */
   publicSiteUrl: "",
   /* Absolute https URL of a shop photo for WhatsApp and Facebook previews. */
@@ -67,6 +67,11 @@ function waLinkForReserve(product, photoUrl) {
 
 function mapsEmbedSrc() {
   if (STORE.mapsEmbedUrl) return STORE.mapsEmbedUrl;
+  /* Prefer the official place pin from mapsUrl when no embed URL is set. */
+  const place = String(STORE.mapsUrl || "").match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (place) {
+    return `https://www.google.com/maps?q=Nayra+Beauty&ll=${place[1]},${place[2]}&z=17&output=embed`;
+  }
   const query = typeof fullAddress === "function" ? fullAddress() : `${STORE.address}, ${STORE.city}`;
   return `https://www.google.com/maps?q=${encodeURIComponent(query)}&output=embed`;
 }
