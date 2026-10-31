@@ -621,8 +621,144 @@ const PAGE_INIT = {
   admin: initAdmin,
 };
 
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function ensureBootScreen() {
+  let screen = document.getElementById("bootScreen");
+  if (screen) return screen;
+  screen = document.createElement("div");
+  screen.id = "bootScreen";
+  screen.className = "boot-screen";
+  screen.setAttribute("role", "status");
+  screen.setAttribute("aria-live", "polite");
+  screen.setAttribute("aria-busy", "true");
+  screen.innerHTML = `
+    <div class="boot-inner">
+      <div class="boot-mark" aria-hidden="true">N</div>
+      <p class="boot-brand">Nayra <em>Beauty</em></p>
+      <p class="boot-note">Opening the shop…</p>
+      <div class="boot-bar" aria-hidden="true"><span></span></div>
+    </div>`;
+  document.body.prepend(screen);
+  return screen;
+}
+
+function photoTargets() {
+  const limit = window.innerHeight + 240;
+  return [...document.querySelectorAll(
+    ".hero-photos img, .cat-grid img, #catCover:not([hidden]), .product-card .gallery-track img:first-child"
+  )].filter((img) => {
+    if (!img.getAttribute("src")) return false;
+    const top = img.getBoundingClientRect().top;
+    return top < limit;
+  });
+}
+
+function waitForImage(img) {
+  if (img.complete) return Promise.resolve();
+  img.loading = "eager";
+  return Promise.race([
+    new Promise((resolve) => {
+      img.addEventListener("load", resolve, { once: true });
+      img.addEventListener("error", resolve, { once: true });
+    }),
+    new Promise((resolve) => window.setTimeout(resolve, 2500)),
+  ]);
+}
+
+function waitForPhotos({ timeoutMs = 9000 } = {}) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const tick = () => {
+      const images = photoTargets();
+      images.forEach((img) => { if (!img.complete) img.loading = "eager"; });
+      const pending = images.filter((img) => !img.complete);
+      const elapsed = Date.now() - started;
+      if ((!pending.length && images.length) || (!images.length && elapsed > 2200) || elapsed >= timeoutMs) {
+        Promise.all(images.map(waitForImage)).then(() => resolve()).catch(() => resolve());
+        return;
+      }
+      window.setTimeout(tick, 120);
+    };
+    tick();
+  });
+}
+
+async function revealPage({ waitForShopPhotos = false } = {}) {
+  try {
+    if (waitForShopPhotos) {
+      ensureBootScreen();
+      document.body.classList.add("is-booting");
+      await loadCatalogue().catch(() => {});
+      await new Promise((resolve) => window.setTimeout(resolve, prefersReducedMotion() ? 40 : 160));
+      await waitForPhotos({ timeoutMs: prefersReducedMotion() ? 1200 : 9000 });
+    }
+  } finally {
+    const screen = document.getElementById("bootScreen");
+    document.body.classList.remove("is-booting");
+    document.documentElement.classList.add("page-ready");
+    if (screen) {
+      screen.setAttribute("aria-busy", "false");
+      screen.classList.add("is-done");
+      window.setTimeout(() => screen.remove(), prefersReducedMotion() ? 0 : 600);
+    }
+  }
+}
+
+function sameDocumentNav(url) {
+  return url.pathname === location.pathname
+    && url.search === location.search
+    && url.hash !== location.hash;
+}
+
+function initPageTransitions() {
+  document.documentElement.classList.add("page-pending");
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest("a[href]");
+    if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+    let url;
+    try { url = new URL(link.href, location.href); } catch (e) { return; }
+    if (url.origin !== location.origin) return;
+    if (sameDocumentNav(url)) return;
+    if (!/\.html?$/i.test(url.pathname) && !/\/$/.test(url.pathname)) return;
+    if (url.href === location.href) return;
+    if (prefersReducedMotion()) return;
+    event.preventDefault();
+    if (document.body.classList.contains("is-leaving")) return;
+    document.body.classList.add("is-leaving");
+    window.setTimeout(() => { location.href = url.href; }, 300);
+  });
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.method && form.method.toLowerCase() !== "get") return;
+    if (form.target === "_blank") return;
+    if (prefersReducedMotion()) return;
+    let url;
+    try { url = new URL(form.action || location.href, location.href); } catch (e) { return; }
+    if (url.origin !== location.origin) return;
+    event.preventDefault();
+    const data = new FormData(form);
+    const params = new URLSearchParams(data);
+    url.search = params.toString();
+    if (document.body.classList.contains("is-leaving")) return;
+    document.body.classList.add("is-leaving");
+    window.setTimeout(() => { location.href = url.href; }, 300);
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const page = document.body.dataset.page || "";
+  const shopPhotoPage = page === "home" || page === "categories";
+  if (page !== "admin" && page !== "photos") initPageTransitions();
+  if (shopPhotoPage) {
+    ensureBootScreen();
+    document.body.classList.add("is-booting");
+  }
   renderHeader(page);
   renderFooter();
   renderAppBar(page);
@@ -641,4 +777,9 @@ document.addEventListener("DOMContentLoaded", () => {
     renderFooter();
     if (document.getElementById("catTiles")) renderCategoryTiles("catTiles");
   });
+  if (page === "admin" || page === "photos") {
+    document.documentElement.classList.add("page-ready");
+  } else {
+    revealPage({ waitForShopPhotos: shopPhotoPage });
+  }
 });

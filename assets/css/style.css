@@ -651,3 +651,126 @@ dialog.lightbox {
   .nav-call-mobile { display: inline-flex; }
   .app-tabbar { display: flex; }
 }
+
+/* ----- Boot splash + page transitions ----- */
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 18%, rgba(231, 201, 138, 0.16), transparent 58%),
+    linear-gradient(165deg, #0c1b31 0%, var(--navy) 46%, var(--navy-mid) 100%);
+  color: #fff;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+.boot-screen.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.boot-inner {
+  text-align: center;
+  max-width: 18rem;
+}
+.boot-mark {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--navy);
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 1.7rem;
+  font-weight: 640;
+  box-shadow: 0 0 0 1px rgba(231, 201, 138, 0.45);
+}
+.boot-brand {
+  margin: 0;
+  font-family: var(--body);
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.boot-brand em {
+  font-family: var(--display);
+  font-style: normal;
+  font-weight: 560;
+  color: var(--gold-on-navy);
+}
+.boot-note {
+  margin: 10px 0 0;
+  font-size: 0.92rem;
+  color: rgba(246, 243, 238, 0.72);
+}
+.boot-bar {
+  width: min(11rem, 70vw);
+  height: 2px;
+  margin: 22px auto 0;
+  border-radius: 999px;
+  background: rgba(231, 201, 138, 0.22);
+  overflow: hidden;
+}
+.boot-bar span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gold-on-navy);
+  animation: boot-shimmer 1.15s ease-in-out infinite;
+}
+@keyframes boot-shimmer {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(280%); }
+}
+
+html.page-pending body.is-booting {
+  overflow: hidden;
+}
+html.page-pending:not(.page-ready) .site-header,
+html.page-pending:not(.page-ready) #main,
+html.page-pending:not(.page-ready) .site-footer,
+html.page-pending:not(.page-ready) .app-tabbar,
+html.page-pending:not(.page-ready) .float-actions {
+  opacity: 0;
+}
+html.page-ready .site-header,
+html.page-ready #main,
+html.page-ready .site-footer,
+html.page-ready .app-tabbar,
+html.page-ready .float-actions {
+  opacity: 1;
+  transition: opacity 0.5s ease;
+}
+body.is-leaving .site-header,
+body.is-leaving #main,
+body.is-leaving .site-footer,
+body.is-leaving .app-tabbar,
+body.is-leaving .float-actions,
+body.is-leaving .boot-screen {
+  opacity: 0 !important;
+  transition: opacity 0.3s ease !important;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-bar span { animation: none; width: 100%; }
+  .boot-screen,
+  html.page-ready .site-header,
+  html.page-ready #main,
+  html.page-ready .site-footer,
+  html.page-ready .app-tabbar,
+  html.page-ready .float-actions,
+  body.is-leaving .site-header,
+  body.is-leaving #main,
+  body.is-leaving .site-footer,
+  body.is-leaving .app-tabbar,
+  body.is-leaving .float-actions {
+    transition: none !important;
+  }
+}
