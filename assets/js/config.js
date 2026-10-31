@@ -11,7 +11,7 @@ const STORE = {
   city: "Kamothe, Navi Mumbai, Maharashtra",
   address: "Shop no. 14, Vaikunth CHS, Sector-19, Kamothe",
   /* Replace this short link with the normal Google Maps directions link for the shop. */
-  mapsUrl: "https://share.google/NvSkIQHywDpjZ1RBy",
+  mapsUrl: "https://www.google.com/maps/place/Nayra+Beauty/@19.015868,73.0926864,18z/data=!4m6!3m5!1s0x3be7e97f14edec9f:0x11e42b15ca9ecdda!8m2!3d19.0145895!4d73.0918636!16s%2Fg%2F11nqfkfvc8?entry=ttu&g_ep=EgoyMDI2MTAyOC4wIKXMDSoASAFQAw%3D%3D",
   /* Paste the iframe src from Google Maps → Share → Embed a map. Leave blank until you have it. */
   mapsEmbedUrl: "",
   /* Live site address, no trailing slash. Used later for link previews. Example: https://nayrabeauty.netlify.app */
