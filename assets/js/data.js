@@ -120,6 +120,18 @@ function directImageUrl(url) {
   return id ? `https://lh3.googleusercontent.com/d/${id}=w1200` : "";
 }
 
+/** Shrink Google-hosted photos for cards; keep other hosts unchanged. */
+function sizedImageUrl(url, width) {
+  const text = String(url || "").trim();
+  if (!/^https?:\/\//i.test(text)) return "";
+  const w = Math.max(120, Math.min(2400, Number(width) || 720));
+  if (/googleusercontent\.com/i.test(text)) {
+    if (/=[^=]*$/i.test(text)) return text.replace(/=[^=]*$/, `=w${w}`);
+    return `${text.replace(/\/$/, "")}=w${w}`;
+  }
+  return text;
+}
+
 function productImageList(product) {
   const urls = [];
   if (product.photos) urls.push(...splitImageLinks(product.photos));

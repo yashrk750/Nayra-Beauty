@@ -62,7 +62,7 @@ function statusCard(kind) {
 function galleryHtml(images, label) {
   if (!images.length) return "";
   const slides = images.map((src, index) => (
-    `<img src="${escapeHtml(src)}" alt="${escapeHtml(label)}${images.length > 1 ? `, photo ${index + 1} of ${images.length}` : ""}" ${index === 0 ? 'loading="eager"' : 'loading="lazy"'} decoding="async">`
+    `<img src="${escapeHtml(sizedImageUrl(src, 720))}" data-full="${escapeHtml(sizedImageUrl(src, 1400))}" alt="${escapeHtml(label)}${images.length > 1 ? `, photo ${index + 1} of ${images.length}` : ""}" loading="lazy" decoding="async">`
   )).join("");
   const controls = images.length > 1 ? `
     <button type="button" class="gallery-nav is-prev" aria-label="Previous photo">${chevron("prev")}</button>
@@ -115,7 +115,7 @@ function refreshGallery(track) {
     return;
   }
   const card = track.closest(".product-card");
-  if (card) setCardLinks(card, images[index] ? (images[index].currentSrc || images[index].src) : "");
+  if (card) setCardLinks(card, images[index] ? (images[index].dataset.full || images[index].currentSrc || images[index].src) : "");
 }
 
 function bindGallery(track) {
@@ -225,7 +225,7 @@ function renderCategoryTiles(targetId) {
       <a class="cat-card" href="category.html?cat=${encodeURIComponent(category.slug)}">
         <div class="cat-photo" data-icon="${escapeHtml(category.icon)}">
           <span class="fallback">${icon(category.icon, "rgba(255,255,255,0.72)")}</span>
-          ${images[0] ? `<img class="cover" src="${escapeHtml(images[0])}" alt="" loading="lazy" decoding="async">` : ""}
+          ${images[0] ? `<img class="cover" src="${escapeHtml(sizedImageUrl(images[0], 720))}" alt="" loading="lazy" decoding="async">` : ""}
         </div>
         <div class="cat-body">
           <h3>${escapeHtml(category.label)}</h3>
@@ -469,7 +469,7 @@ function lightboxShow(index) {
 
 function openFromTrack(track) {
   const product = readProduct(track);
-  const images = [...track.querySelectorAll("img")].map((img) => img.currentSrc || img.src);
+  const images = [...track.querySelectorAll("img")].map((img) => img.dataset.full || img.currentSrc || img.src);
   if (!product || !images.length) return;
   openLightbox(product, images, slideIndex(track));
 }

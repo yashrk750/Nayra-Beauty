@@ -226,7 +226,7 @@ function renderHeroPhotos(items) {
     const images = [...new Set([...(categoryImageList(category) || []), ...fromProducts])].filter(Boolean).slice(0, 6);
     if (!images.length) return `<span class="hero-fallback">${escapeHtml(category.label)}</span>`;
     const slides = images.map((src, index) => (
-      `<img src="${escapeHtml(src)}" alt="${escapeHtml(category.label)}" ${index === 0 ? "loading=\"eager\"" : "loading=\"lazy\""} decoding="async">`
+      `<img src="${escapeHtml(sizedImageUrl(src, 800))}" alt="${escapeHtml(category.label)}" ${index === 0 ? "loading=\"eager\" fetchpriority=\"high\"" : "loading=\"lazy\""} decoding="async">`
     )).join("");
     return `<div class="hero-slide"><div class="hero-track" data-hero-track>${slides}</div></div>`;
   }).join("");
@@ -334,8 +334,10 @@ function showCategoryCover() {
     return;
   }
   img.hidden = false;
-  img.src = src;
+  img.src = sizedImageUrl(src, 900);
   img.alt = category.label;
+  img.loading = "eager";
+  img.decoding = "async";
 }
 
 function initCategory() {
