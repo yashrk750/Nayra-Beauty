@@ -686,24 +686,48 @@ function waitForPhotos({ timeoutMs = 9000 } = {}) {
   });
 }
 
+const NAV_FLAG = "nayra_nav";
+
+function tookInternalNav() {
+  try {
+    if (sessionStorage.getItem(NAV_FLAG) !== "1") return false;
+    sessionStorage.removeItem(NAV_FLAG);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function markInternalNav() {
+  try { sessionStorage.setItem(NAV_FLAG, "1"); } catch (e) { /* ignore */ }
+}
+
+function dismissBootScreen(immediate) {
+  const screen = document.getElementById("bootScreen");
+  document.body.classList.remove("is-booting");
+  document.documentElement.classList.add("page-ready");
+  document.documentElement.classList.remove("from-nav");
+  if (!screen) return;
+  screen.setAttribute("aria-busy", "false");
+  if (immediate || prefersReducedMotion()) {
+    screen.remove();
+    return;
+  }
+  screen.classList.add("is-done");
+  window.setTimeout(() => screen.remove(), 420);
+}
+
 async function revealPage({ waitForShopPhotos = false } = {}) {
   try {
     if (waitForShopPhotos) {
       ensureBootScreen();
       document.body.classList.add("is-booting");
       await loadCatalogue().catch(() => {});
-      await new Promise((resolve) => window.setTimeout(resolve, prefersReducedMotion() ? 40 : 160));
-      await waitForPhotos({ timeoutMs: prefersReducedMotion() ? 1200 : 9000 });
+      await new Promise((resolve) => window.setTimeout(resolve, prefersReducedMotion() ? 40 : 120));
+      await waitForPhotos({ timeoutMs: prefersReducedMotion() ? 1000 : 9000 });
     }
   } finally {
-    const screen = document.getElementById("bootScreen");
-    document.body.classList.remove("is-booting");
-    document.documentElement.classList.add("page-ready");
-    if (screen) {
-      screen.setAttribute("aria-busy", "false");
-      screen.classList.add("is-done");
-      window.setTimeout(() => screen.remove(), prefersReducedMotion() ? 0 : 600);
-    }
+    dismissBootScreen(!waitForShopPhotos);
   }
 }
 
@@ -711,6 +735,17 @@ function sameDocumentNav(url) {
   return url.pathname === location.pathname
     && url.search === location.search
     && url.hash !== location.hash;
+}
+
+function leaveTo(url) {
+  if (document.body.classList.contains("is-leaving")) return;
+  markInternalNav();
+  if (prefersReducedMotion()) {
+    location.href = url;
+    return;
+  }
+  document.body.classList.add("is-leaving");
+  window.setTimeout(() => { location.href = url; }, 140);
 }
 
 function initPageTransitions() {
@@ -726,18 +761,14 @@ function initPageTransitions() {
     if (sameDocumentNav(url)) return;
     if (!/\.html?$/i.test(url.pathname) && !/\/$/.test(url.pathname)) return;
     if (url.href === location.href) return;
-    if (prefersReducedMotion()) return;
     event.preventDefault();
-    if (document.body.classList.contains("is-leaving")) return;
-    document.body.classList.add("is-leaving");
-    window.setTimeout(() => { location.href = url.href; }, 300);
+    leaveTo(url.href);
   });
   document.addEventListener("submit", (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
     if (form.method && form.method.toLowerCase() !== "get") return;
     if (form.target === "_blank") return;
-    if (prefersReducedMotion()) return;
     let url;
     try { url = new URL(form.action || location.href, location.href); } catch (e) { return; }
     if (url.origin !== location.origin) return;
@@ -745,17 +776,20 @@ function initPageTransitions() {
     const data = new FormData(form);
     const params = new URLSearchParams(data);
     url.search = params.toString();
-    if (document.body.classList.contains("is-leaving")) return;
-    document.body.classList.add("is-leaving");
-    window.setTimeout(() => { location.href = url.href; }, 300);
+    leaveTo(url.href);
   });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   const page = document.body.dataset.page || "";
+  const fromInternal = tookInternalNav();
   const shopPhotoPage = page === "home" || page === "categories";
+  const showBoot = shopPhotoPage && !fromInternal;
   if (page !== "admin" && page !== "photos") initPageTransitions();
-  if (shopPhotoPage) {
+  if (fromInternal) {
+    document.documentElement.classList.add("from-nav", "page-ready");
+    dismissBootScreen(true);
+  } else if (showBoot) {
     ensureBootScreen();
     document.body.classList.add("is-booting");
   }
@@ -779,7 +813,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   if (page === "admin" || page === "photos") {
     document.documentElement.classList.add("page-ready");
+  } else if (fromInternal) {
+    document.documentElement.classList.add("page-ready");
   } else {
-    revealPage({ waitForShopPhotos: shopPhotoPage });
+    revealPage({ waitForShopPhotos: showBoot });
   }
 });

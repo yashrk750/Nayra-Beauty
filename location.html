@@ -17,7 +17,16 @@
 <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
 <link rel="dns-prefetch" href="https://lh3.googleusercontent.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="assets/css/style.css?v=18">
+<link rel="stylesheet" href="assets/css/style.css?v=19">
+<script>
+(function () {
+  try {
+    if (sessionStorage.getItem("nayra_nav") === "1") {
+      document.documentElement.classList.add("from-nav", "page-ready");
+    }
+  } catch (e) { /* ignore */ }
+})();
+</script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Store","name":"Nayra Beauty","telephone":"+918108354298","address":{"@type":"PostalAddress","streetAddress":"Shop no. 14, Vaikunth CHS, Sector-19, Kamothe","addressLocality":"Navi Mumbai","addressRegion":"Maharashtra","addressCountry":"IN"},"openingHours":"Mo-Su 09:30-23:00"}
 </script>
@@ -37,8 +46,8 @@
       <aside class="glance">
         <p class="eyebrow">Hours</p>
         <h2>Open every day</h2>
-        <p class="glance-figure">9:30–11</p>
-        <p>Morning to late evening, Monday through Sunday. Festival weeks can shift a little — message us first.</p>
+        <p class="glance-figure">9:30 AM – 11:00 PM</p>
+        <p>Open morning to late evening, Monday through Sunday. Festival weeks can shift a little — message us first.</p>
       </aside>
     </div>
   </section>
@@ -85,6 +94,6 @@
 <script src="assets/js/config.js?v=2"></script>
 <script src="assets/js/data.js?v=9"></script>
 <script src="assets/js/catalogue.js?v=13"></script>
-<script src="assets/js/main.js?v=21"></script>
+<script src="assets/js/main.js?v=22"></script>
 </body>
 </html>

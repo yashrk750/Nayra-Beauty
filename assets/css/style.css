@@ -729,14 +729,20 @@ dialog.lightbox {
   100% { transform: translateX(280%); }
 }
 
+html.from-nav .boot-screen {
+  display: none !important;
+}
 html.page-pending body.is-booting {
   overflow: hidden;
 }
-html.page-pending:not(.page-ready) .site-header,
-html.page-pending:not(.page-ready) #main,
-html.page-pending:not(.page-ready) .site-footer,
-html.page-pending:not(.page-ready) .app-tabbar,
-html.page-pending:not(.page-ready) .float-actions {
+html.from-nav body.is-booting {
+  overflow: visible;
+}
+html.page-pending:not(.page-ready):not(.from-nav) .site-header,
+html.page-pending:not(.page-ready):not(.from-nav) #main,
+html.page-pending:not(.page-ready):not(.from-nav) .site-footer,
+html.page-pending:not(.page-ready):not(.from-nav) .app-tabbar,
+html.page-pending:not(.page-ready):not(.from-nav) .float-actions {
   opacity: 0;
 }
 html.page-ready .site-header,
@@ -745,7 +751,14 @@ html.page-ready .site-footer,
 html.page-ready .app-tabbar,
 html.page-ready .float-actions {
   opacity: 1;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.18s ease;
+}
+html.from-nav.page-ready .site-header,
+html.from-nav.page-ready #main,
+html.from-nav.page-ready .site-footer,
+html.from-nav.page-ready .app-tabbar,
+html.from-nav.page-ready .float-actions {
+  transition: opacity 0.16s ease;
 }
 body.is-leaving .site-header,
 body.is-leaving #main,
@@ -754,7 +767,7 @@ body.is-leaving .app-tabbar,
 body.is-leaving .float-actions,
 body.is-leaving .boot-screen {
   opacity: 0 !important;
-  transition: opacity 0.3s ease !important;
+  transition: opacity 0.14s ease !important;
   pointer-events: none;
 }
 
