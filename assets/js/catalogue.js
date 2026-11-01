@@ -21,6 +21,61 @@ function chevron(direction) {
   return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="${path}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
+function shareIcon(size = 18) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.35" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="12" r="2.35" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="19" r="2.35" stroke="currentColor" stroke-width="1.8"/><path d="M8.35 10.85 15.65 6.75M8.35 13.15l7.3 4.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+}
+
+function productShareUrl(product) {
+  const base = String((typeof STORE !== "undefined" && STORE.publicSiteUrl) || location.origin).replace(/\/$/, "");
+  const params = new URLSearchParams();
+  if (product.category) params.set("cat", product.category);
+  if (product.id) params.set("id", product.id);
+  const query = params.toString();
+  return `${base}/category.html${query ? `?${query}` : ""}`;
+}
+
+function productSharePayload(product, photoUrl) {
+  const label = categoryLabel(product.category);
+  const url = productShareUrl(product);
+  const title = `${product.name} — Nayra Beauty`;
+  const text = `Look at "${product.name}" (${label}) from Nayra Beauty, Kamothe.${photoUrl ? `\nPhoto: ${photoUrl}` : ""}`;
+  return { title, text, url };
+}
+
+async function shareProduct(product, photoUrl, trigger) {
+  if (!product) return;
+  const payload = productSharePayload(product, photoUrl);
+  const mark = (label) => {
+    if (!trigger) return;
+    const previous = trigger.getAttribute("aria-label") || "Share";
+    trigger.setAttribute("aria-label", label);
+    trigger.classList.add("is-shared");
+    window.setTimeout(() => {
+      trigger.setAttribute("aria-label", previous);
+      trigger.classList.remove("is-shared");
+    }, 1600);
+  };
+  try {
+    if (typeof navigator.share === "function") {
+      await navigator.share({
+        title: payload.title,
+        text: payload.text,
+        url: payload.url,
+      });
+      mark("Shared");
+      return;
+    }
+  } catch (error) {
+    if (error && error.name === "AbortError") return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${payload.text}\n${payload.url}`);
+    mark("Link copied");
+  } catch (error) {
+    window.prompt("Copy this link to share:", payload.url);
+  }
+}
+
 function scrollBehavior() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 }
@@ -191,9 +246,10 @@ function productCardHtml(product) {
   const askHref = waLinkForProduct(product, photo);
   const reserveHref = waLinkForReserve(product, photo);
   return `
-    <article class="product-card" data-product="${productRecord(product)}">
+    <article class="product-card" data-product="${productRecord(product)}" data-product-id="${escapeHtml(product.id || "")}">
       <div class="product-media" data-icon="${escapeHtml(iconKind)}">
         ${badgeTag ? `<span class="product-tag">${escapeHtml(badgeTag)}</span>` : ""}
+        <button type="button" class="share-btn" data-share aria-label="Share ${escapeHtml(product.name)}">${shareIcon(16)}</button>
         <div class="gallery">
           <span class="fallback">${icon(iconKind, "rgba(255,255,255,0.72)")}</span>
           ${galleryHtml(images, product.name)}
@@ -370,6 +426,16 @@ async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId 
     grid.innerHTML = visible.length ? visible.map(productCardHtml).join("") : statusCard("empty");
     hydrateGalleries(grid);
     if (count) count.textContent = `${visible.length} item${visible.length === 1 ? "" : "s"}`;
+    const focusId = new URLSearchParams(location.search).get("id");
+    if (focusId) {
+      const card = [...grid.querySelectorAll("[data-product-id]")].find((el) => el.dataset.productId === focusId);
+      if (card) {
+        card.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+        card.classList.add("is-shared-focus");
+        const track = card.querySelector("[data-gallery]");
+        if (track) window.setTimeout(() => openFromTrack(track), 280);
+      }
+    }
   }
 
   draw();
@@ -404,10 +470,17 @@ function ensureLightbox() {
       <div class="lightbox-actions">
         <a class="btn btn-whatsapp btn-sm" id="lightboxWa" target="_blank" rel="noopener">Ask on WhatsApp</a>
         <a class="btn btn-outline btn-sm" id="lightboxReserve" target="_blank" rel="noopener">Reserve</a>
+        <button type="button" class="share-btn share-btn-light" id="lightboxShare" aria-label="Share this product">${shareIcon(18)}</button>
       </div>
     </div>`;
   document.body.appendChild(dialog);
   dialog.querySelector(".lightbox-close").addEventListener("click", () => dialog.close());
+  dialog.querySelector("#lightboxShare").addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const photo = lightboxState.images[lightboxState.index] || "";
+    shareProduct(lightboxState.product, photo, event.currentTarget);
+  });
   dialog.addEventListener("click", (event) => {
     if (event.target.closest(".lightbox-stage, .lightbox-footer")) return;
     dialog.close();
@@ -475,6 +548,19 @@ function openFromTrack(track) {
 }
 
 document.addEventListener("click", (event) => {
+  const shareBtn = event.target.closest("[data-share]");
+  if (shareBtn) {
+    event.preventDefault();
+    event.stopPropagation();
+    const card = shareBtn.closest(".product-card");
+    const product = readProduct(shareBtn);
+    const track = card?.querySelector("[data-gallery]");
+    const images = track ? [...track.querySelectorAll("img")] : [];
+    const current = track && images.length ? images[slideIndex(track)] || images[0] : images[0];
+    const photo = current ? (current.dataset.full || current.currentSrc || current.src) : "";
+    shareProduct(product, photo, shareBtn);
+    return;
+  }
   const nav = event.target.closest(".gallery-nav");
   if (nav) {
     event.preventDefault();
