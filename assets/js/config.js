@@ -14,10 +14,10 @@ const STORE = {
   mapsUrl: "https://www.google.com/maps/place/Nayra+Beauty/@19.0145895,73.0918636,17z/data=!4m6!3m5!1s0x3be7e97f14edec9f:0x11e42b15ca9ecdda!8m2!3d19.0145895!4d73.0918636!16s%2Fg%2F11nqfkfvc8",
   /* Embedded map on the Visit page — same place pin (not a plain address search). */
   mapsEmbedUrl: "https://www.google.com/maps?q=Nayra+Beauty&ll=19.0145895,73.0918636&z=17&output=embed",
-  /* Live site address, no trailing slash. Used later for link previews. Example: https://nayrabeauty.netlify.app */
-  publicSiteUrl: "",
+  /* Live site address, no trailing slash. Used later for link previews. */
+  publicSiteUrl: "https://nayra-beauty-shop.vercel.app",
   /* Absolute https URL of a shop photo for WhatsApp and Facebook previews. */
-  shareImageUrl: "",
+  shareImageUrl: "https://nayra-beauty-shop.vercel.app/assets/img/share.jpg",
   phoneDisplay: "+91 81083 54298",
   whatsappNumber: "918108354298",
   callNumber: "+918108354298",
