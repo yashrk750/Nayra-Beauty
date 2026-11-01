@@ -34,17 +34,90 @@ function productShareUrl(product) {
   return `${base}/category.html${query ? `?${query}` : ""}`;
 }
 
-function productSharePayload(product, photoUrl) {
+function productSharePayload(product) {
   const label = categoryLabel(product.category);
   const url = productShareUrl(product);
   const title = `${product.name} — Nayra Beauty`;
-  const text = `Look at "${product.name}" (${label}) from Nayra Beauty, Kamothe.${photoUrl ? `\nPhoto: ${photoUrl}` : ""}`;
+  const text = `Look at "${product.name}" (${label}) from Nayra Beauty, Kamothe.\n${url}`;
   return { title, text, url };
 }
 
-async function shareProduct(product, photoUrl, trigger) {
+function waMessageForProduct(product, intent) {
+  const label = product.categoryLabel || categoryLabel(product.category);
+  if (intent === "reserve") {
+    return `Hi Nayra Beauty! I'd like to reserve "${product.name}" (${label}). Could you hold it for me?`;
+  }
+  return `Hi Nayra Beauty! I'd like to ask about "${product.name}" (${label}). Is it available, and what's the price?`;
+}
+
+function canvasToJpegFile(source, name) {
+  const width = source.naturalWidth || source.width;
+  const height = source.naturalHeight || source.height;
+  if (!width || !height) return Promise.reject(new Error("empty image"));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d").drawImage(source, 0, 0);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error("toBlob failed"));
+        return;
+      }
+      resolve(new File([blob], name || "nayra-product.jpg", { type: "image/jpeg" }));
+    }, "image/jpeg", 0.86);
+  });
+}
+
+async function productPhotoFile(photoUrl, imgEl) {
+  const fileName = "nayra-product.jpg";
+  const url = photoUrl || (imgEl && (imgEl.dataset.full || imgEl.currentSrc || imgEl.src)) || "";
+  if (!url) return null;
+  try {
+    const response = await fetch(url, { mode: "cors", credentials: "omit", cache: "force-cache" });
+    if (response.ok) {
+      const blob = await response.blob();
+      if (blob && blob.size) {
+        return new File([blob], fileName, { type: blob.type || "image/jpeg" });
+      }
+    }
+  } catch (e) { /* try image redraw */ }
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.referrerPolicy = "no-referrer";
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = url;
+    });
+    return await canvasToJpegFile(image, fileName);
+  } catch (e) { /* last chance: already-decoded page image */ }
+  if (imgEl && imgEl.complete && imgEl.naturalWidth) {
+    try { return await canvasToJpegFile(imgEl, fileName); } catch (e) { /* give up */ }
+  }
+  return null;
+}
+
+async function shareWithPhoto({ title, text, url, photoUrl, imgEl }) {
+  const file = await productPhotoFile(photoUrl, imgEl).catch(() => null);
+  if (file && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+    const withFile = { files: [file], title, text };
+    if (navigator.canShare(withFile)) {
+      await navigator.share(withFile);
+      return "file";
+    }
+  }
+  if (typeof navigator.share === "function") {
+    await navigator.share({ title, text, url });
+    return "link";
+  }
+  return null;
+}
+
+async function shareProduct(product, photoUrl, trigger, imgEl) {
   if (!product) return;
-  const payload = productSharePayload(product, photoUrl);
+  const payload = productSharePayload(product);
   const mark = (label) => {
     if (!trigger) return;
     const previous = trigger.getAttribute("aria-label") || "Share";
@@ -56,24 +129,52 @@ async function shareProduct(product, photoUrl, trigger) {
     }, 1600);
   };
   try {
-    if (typeof navigator.share === "function") {
-      await navigator.share({
-        title: payload.title,
-        text: payload.text,
-        url: payload.url,
-      });
-      mark("Shared");
+    const mode = await shareWithPhoto({
+      title: payload.title,
+      text: payload.text,
+      url: payload.url,
+      photoUrl,
+      imgEl,
+    });
+    if (mode) {
+      mark(mode === "file" ? "Photo shared" : "Shared");
       return;
     }
   } catch (error) {
     if (error && error.name === "AbortError") return;
   }
   try {
-    await navigator.clipboard.writeText(`${payload.text}\n${payload.url}`);
+    await navigator.clipboard.writeText(`${payload.text}`);
     mark("Link copied");
   } catch (error) {
     window.prompt("Copy this link to share:", payload.url);
   }
+}
+
+async function sendProductToWhatsApp(product, photoUrl, imgEl, intent, fallbackHref) {
+  const text = waMessageForProduct(product, intent);
+  try {
+    const file = await productPhotoFile(photoUrl, imgEl);
+    if (
+      file
+      && typeof navigator.share === "function"
+      && typeof navigator.canShare === "function"
+      && navigator.canShare({ files: [file], text })
+    ) {
+      await navigator.share({
+        files: [file],
+        title: `${product.name} — Nayra Beauty`,
+        text,
+      });
+      return;
+    }
+  } catch (error) {
+    if (error && error.name === "AbortError") return;
+  }
+  const href = fallbackHref || (intent === "reserve"
+    ? waLinkForReserve(product, photoUrl)
+    : waLinkForProduct(product, photoUrl));
+  window.open(href, "_blank", "noopener");
 }
 
 function scrollBehavior() {
@@ -479,7 +580,8 @@ function ensureLightbox() {
     event.preventDefault();
     event.stopPropagation();
     const photo = lightboxState.images[lightboxState.index] || "";
-    shareProduct(lightboxState.product, photo, event.currentTarget);
+    const image = document.getElementById("lightboxImg");
+    shareProduct(lightboxState.product, photo, event.currentTarget, image);
   });
   dialog.addEventListener("click", (event) => {
     if (event.target.closest(".lightbox-stage, .lightbox-footer")) return;
@@ -558,7 +660,34 @@ document.addEventListener("click", (event) => {
     const images = track ? [...track.querySelectorAll("img")] : [];
     const current = track && images.length ? images[slideIndex(track)] || images[0] : images[0];
     const photo = current ? (current.dataset.full || current.currentSrc || current.src) : "";
-    shareProduct(product, photo, shareBtn);
+    shareProduct(product, photo, shareBtn, current);
+    return;
+  }
+  const waBtn = event.target.closest('[data-intent="ask"], [data-intent="reserve"], #lightboxWa, #lightboxReserve');
+  if (waBtn) {
+    event.preventDefault();
+    event.stopPropagation();
+    const intent = waBtn.id === "lightboxReserve" || waBtn.dataset.intent === "reserve" ? "reserve" : "ask";
+    let product = null;
+    let photo = "";
+    let imgEl = null;
+    if (waBtn.closest("#lightbox")) {
+      product = lightboxState.product;
+      photo = lightboxState.images[lightboxState.index] || "";
+      imgEl = document.getElementById("lightboxImg");
+    } else {
+      const card = waBtn.closest(".product-card");
+      product = readProduct(waBtn);
+      const track = card?.querySelector("[data-gallery]");
+      const images = track ? [...track.querySelectorAll("img")] : [];
+      imgEl = track && images.length ? images[slideIndex(track)] || images[0] : images[0];
+      photo = imgEl ? (imgEl.dataset.full || imgEl.currentSrc || imgEl.src) : "";
+    }
+    if (!product) {
+      window.open(waBtn.href, "_blank", "noopener");
+      return;
+    }
+    sendProductToWhatsApp(product, photo, imgEl, intent, waBtn.href);
     return;
   }
   const nav = event.target.closest(".gallery-nav");
