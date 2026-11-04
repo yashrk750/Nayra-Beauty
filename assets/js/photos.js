@@ -7,6 +7,9 @@ const REMEMBER_KEY = "nayra_up_remember";
 let board = null;
 let shopId = "";
 let shopPass = "";
+let photoView = "product";
+let uploadQueue = 0;
+let pendingCards = [];
 
 function esc(value) {
   return String(value || "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
@@ -26,6 +29,10 @@ function selectedProduct() {
 
 function scriptUrl() {
   return String(STORE.catalogueJsonUrl || "").trim();
+}
+
+function currentProduct() {
+  return (board.products || []).find((product) => product.id === selectedProduct()) || null;
 }
 
 async function api(action, extra) {
@@ -75,10 +82,80 @@ function fillProducts() {
   select.innerHTML = products.map((product) => (
     `<option value="${esc(product.id)}">${esc(`${product.id} | ${product.name}`)}</option>`
   )).join("");
-  if (current) select.value = current;
+  if (current && [...select.options].some((option) => option.value === current)) {
+    select.value = current;
+  }
+}
+
+function syncViewChrome() {
+  const productFields = document.getElementById("productFields");
+  const captureRow = document.getElementById("captureRow");
+  const heading = document.getElementById("photosHeading");
+  const orderHint = document.getElementById("orderHint");
+  productFields.hidden = photoView === "all";
+  captureRow.hidden = photoView !== "product";
+  orderHint.hidden = photoView !== "product";
+  if (photoView === "all") heading.textContent = "All photos";
+  else if (photoView === "category") heading.textContent = "Photos in this category";
+  else heading.textContent = "Photos for this product";
+}
+
+function listedPhotos() {
+  const slug = selectedCategory();
+  const productId = selectedProduct();
+  const rows = [];
+  (board.products || []).forEach((product) => {
+    if (photoView === "category" && product.category !== slug) return;
+    if (photoView === "product" && product.id !== productId) return;
+    (product.photos || []).forEach((url, index) => {
+      rows.push({
+        productId: product.id,
+        productName: product.name,
+        category: product.category,
+        url,
+        index,
+        total: (product.photos || []).length,
+      });
+    });
+  });
+  return rows;
+}
+
+function pendingHtml() {
+  return pendingCards.map((item) => (
+    `<article class="card is-pending">` +
+    `<span class="badge is-pending">${esc(item.label)}</span>` +
+    `<img src="${esc(item.preview)}" alt="">` +
+    `<p>${esc(item.productName || "Selected product")}</p>` +
+    `<p class="meta">Saving…</p>` +
+    `</article>`
+  )).join("");
+}
+
+function cardHtml(row) {
+  const canOrder = photoView === "product";
+  const orderButtons = canOrder
+    ? `<div class="order-row">` +
+      `<button type="button" class="ghost" data-act="up" data-id="${esc(row.productId)}" data-url="${esc(row.url)}" ${row.index === 0 ? "disabled" : ""}>Move up</button>` +
+      `<button type="button" class="ghost" data-act="down" data-id="${esc(row.productId)}" data-url="${esc(row.url)}" ${row.index >= row.total - 1 ? "disabled" : ""}>Move down</button>` +
+      `</div>`
+    : "";
+  return (
+    `<article class="card">` +
+    `<span class="badge">${esc(canOrder ? `#${row.index + 1}` : row.productId)}</span>` +
+    `<img src="${esc(row.url)}" alt="">` +
+    `<p>${esc(row.productName)}</p>` +
+    `<p class="meta">${esc(canOrder ? `Website order ${row.index + 1} of ${row.total}` : row.category)}</p>` +
+    `<div class="actions">` +
+    orderButtons +
+    `<button type="button" class="ghost" data-act="cover" data-url="${esc(row.url)}">Set as cover</button>` +
+    `<button type="button" class="danger" data-act="delete" data-id="${esc(row.productId)}" data-url="${esc(row.url)}">Delete</button>` +
+    `</div></article>`
+  );
 }
 
 function draw() {
+  syncViewChrome();
   const slug = selectedCategory();
   const cover = board.covers && board.covers[slug];
   const image = document.getElementById("coverImg");
@@ -92,18 +169,23 @@ function draw() {
     image.removeAttribute("src");
     empty.hidden = false;
   }
-  const cards = [];
-  (board.products || []).forEach((product) => {
-    if (product.category !== slug) return;
-    (product.photos || []).forEach((url) => {
-      cards.push(
-        `<article class="card"><img src="${esc(url)}" alt=""><p>${esc(product.name)}</p>` +
-        `<button type="button" class="ghost" data-act="cover" data-url="${esc(url)}">Set as cover</button>` +
-        `<button type="button" class="danger" data-act="delete" data-id="${esc(product.id)}" data-url="${esc(url)}">Delete</button></article>`
-      );
-    });
-  });
-  document.getElementById("photos").innerHTML = cards.join("") || "<p>No photos in this category yet.</p>";
+
+  const rows = listedPhotos();
+  const emptyCopy = photoView === "product"
+    ? "No photos for this product yet."
+    : photoView === "category"
+      ? "No photos in this category yet."
+      : "No photos yet.";
+  const saved = rows.map(cardHtml).join("");
+  const pending = photoView === "product" ? pendingHtml() : "";
+  const html = pending + saved;
+  document.getElementById("photos").innerHTML = html || `<p>${emptyCopy}</p>`;
+}
+
+function statusLine() {
+  if (uploadQueue > 0) {
+    say(`Saving ${uploadQueue} photo${uploadQueue === 1 ? "" : "s"}… You can take the next one now.`);
+  }
 }
 
 async function refresh(message) {
@@ -111,12 +193,8 @@ async function refresh(message) {
   fillCategories();
   fillProducts();
   draw();
-  say(message || "");
-}
-
-function setBusy(on) {
-  document.querySelectorAll(".file-btn").forEach((label) => label.classList.toggle("is-off", on));
-  document.querySelectorAll("button").forEach((button) => { button.disabled = on; });
+  if (uploadQueue > 0) statusLine();
+  else say(message || "");
 }
 
 function shrink(file) {
@@ -137,6 +215,7 @@ function shrink(file) {
           name: "photo.jpg",
           mime: "image/jpeg",
           data: canvas.toDataURL("image/jpeg", 0.72).split(",")[1],
+          preview: canvas.toDataURL("image/jpeg", 0.6),
         });
       };
       img.src = reader.result;
@@ -145,28 +224,83 @@ function shrink(file) {
   });
 }
 
+async function uploadOne(file, productId, productName) {
+  const ticket = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    label: "Saving",
+    preview: "",
+    productName,
+  };
+  uploadQueue += 1;
+  statusLine();
+  try {
+    const payload = await shrink(file);
+    ticket.preview = payload.preview;
+    pendingCards.unshift(ticket);
+    draw();
+    await api("upload", {
+      productId,
+      file: { name: payload.name, mime: payload.mime, data: payload.data },
+    });
+  } finally {
+    pendingCards = pendingCards.filter((item) => item.id !== ticket.id);
+    uploadQueue = Math.max(0, uploadQueue - 1);
+  }
+}
+
 async function uploadList(fileList) {
   const files = Array.prototype.slice.call(fileList || []);
   if (!files.length) {
     say("Choose at least one photo.");
     return;
   }
-  if (!selectedProduct()) {
+  if (photoView !== "product") {
+    say("Switch to Selected product only, then take or choose a photo.");
+    return;
+  }
+  const product = currentProduct();
+  if (!product) {
     say("Choose a product first, then take or choose a photo.");
     return;
   }
-  setBusy(true);
+  const jobs = files.map((file) => uploadOne(file, product.id, product.name));
   try {
-    for (let index = 0; index < files.length; index += 1) {
-      say(`Uploading ${index + 1} of ${files.length}…`);
-      const payload = await shrink(files[index]);
-      await api("upload", { productId: selectedProduct(), file: payload });
-    }
-    await refresh("Saved.");
+    await Promise.all(jobs);
+    await refresh(files.length === 1 ? "Saved." : `${files.length} photos saved.`);
   } catch (err) {
+    try { await refresh(""); } catch (e) { draw(); }
     say(err && err.message ? err.message : "That photo could not be saved.");
-  } finally {
-    setBusy(false);
+    statusLine();
+  }
+}
+
+function reorderLocal(productId, url, direction) {
+  const product = (board.products || []).find((item) => item.id === productId);
+  if (!product || !product.photos) return null;
+  const photos = product.photos.slice();
+  const index = photos.findIndex((item) => item === url);
+  if (index < 0) return null;
+  const next = direction === "up" ? index - 1 : index + 1;
+  if (next < 0 || next >= photos.length) return photos;
+  const swap = photos[next];
+  photos[next] = photos[index];
+  photos[index] = swap;
+  product.photos = photos;
+  return photos;
+}
+
+async function movePhoto(productId, url, direction, button) {
+  const photos = reorderLocal(productId, url, direction);
+  if (!photos) return;
+  draw();
+  button.disabled = true;
+  say("Saving photo order…");
+  try {
+    await api("reorder", { productId, urls: photos });
+    await refresh("Website photo order saved.");
+  } catch (err) {
+    try { await refresh(""); } catch (e) { /* keep local draw */ }
+    say(err && err.message ? err.message : "The photo order could not be saved. Paste the latest Code.gs and deploy a new web app version.");
   }
 }
 
@@ -228,7 +362,7 @@ async function signIn() {
   shopId = document.getElementById("shopId").value.trim();
   shopPass = document.getElementById("shopPass").value;
   const remember = document.getElementById("rememberMe").checked;
-  setBusy(true);
+  document.getElementById("signIn").disabled = true;
   say("Signing in…");
   try {
     await api("check");
@@ -237,16 +371,23 @@ async function signIn() {
   } catch (err) {
     say(err && err.message ? err.message : "That id or password is not right.");
   } finally {
-    setBusy(false);
+    document.getElementById("signIn").disabled = false;
   }
 }
 
 function bindUi() {
   document.getElementById("signIn").onclick = signIn;
+  document.querySelectorAll('input[name="photoView"]').forEach((input) => {
+    input.onchange = () => {
+      photoView = input.value;
+      draw();
+    };
+  });
   document.getElementById("category").onchange = () => {
     fillProducts();
     draw();
   };
+  document.getElementById("product").onchange = () => draw();
   document.getElementById("gallery").onchange = (event) => {
     uploadList(event.target.files);
     event.target.value = "";
@@ -256,24 +397,45 @@ function bindUi() {
     event.target.value = "";
   };
   document.getElementById("camera").addEventListener("click", (event) => {
+    if (photoView !== "product") {
+      event.preventDefault();
+      say("Switch to Selected product only, then take a photo.");
+      return;
+    }
     if (!selectedProduct()) {
       event.preventDefault();
       say("Choose a product first, then take a photo.");
     }
   });
+  document.getElementById("gallery").addEventListener("click", (event) => {
+    if (photoView !== "product") {
+      event.preventDefault();
+      say("Switch to Selected product only, then choose photos.");
+      return;
+    }
+    if (!selectedProduct()) {
+      event.preventDefault();
+      say("Choose a product first, then choose photos.");
+    }
+  });
   document.getElementById("photos").onclick = async (event) => {
     const button = event.target.closest("button");
-    if (!button) return;
+    if (!button || button.disabled) return;
     const url = button.getAttribute("data-url");
+    const act = button.getAttribute("data-act");
     try {
-      if (button.getAttribute("data-act") === "cover") {
+      if (act === "up" || act === "down") {
+        await movePhoto(button.getAttribute("data-id"), url, act, button);
+        return;
+      }
+      if (act === "cover") {
         button.disabled = true;
         say("Saving the cover…");
         await api("cover", { category: selectedCategory(), url });
         await refresh("Cover saved.");
         return;
       }
-      if (button.getAttribute("data-act") === "delete") {
+      if (act === "delete") {
         if (!confirm("Remove this photo?")) return;
         button.disabled = true;
         say("Removing…");
@@ -290,6 +452,7 @@ function bindUi() {
 async function start() {
   bindUi();
   loadSavedSignIn();
+  syncViewChrome();
   if (!scriptUrl()) {
     say("Set catalogueJsonUrl in assets/js/config.js, then open this page again.");
     return;

@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#10233F">
 <meta name="robots" content="noindex, nofollow">
-<title>Category photos — Nayra Beauty</title>
+<title>Product photos — Nayra Beauty</title>
 <link rel="icon" href="assets/img/logo.jpg">
 <style>
-  :root { --navy:#10233F; --ivory:#F6F3EE; --line:#E4DDD4; }
+  :root { --navy:#10233F; --ivory:#F6F3EE; --line:#E4DDD4; --gold:#6A4C1C; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", sans-serif; background: var(--ivory); color: var(--navy); }
   main { max-width: 36rem; margin: 0 auto; padding: 24px 16px 80px; }
@@ -23,7 +23,7 @@
   button, .file-btn {
     margin-top: 8px; border: 0; background: var(--navy); color: #fff; font-weight: 600; cursor: pointer;
   }
-  button:disabled, .file-btn.is-off { opacity: 0.6; pointer-events: none; }
+  button:disabled { opacity: 0.6; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .file-btn {
     position: relative; display: flex; align-items: center; justify-content: center;
@@ -35,23 +35,43 @@
   }
   .remember { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-weight: 600; }
   .remember input { width: auto; margin: 0; }
-  #coverImg[hidden], #coverEmpty[hidden], #studio[hidden], #gate[hidden] { display: none; }
+  #coverImg[hidden], #coverEmpty[hidden], #studio[hidden], #gate[hidden], #productFields[hidden] { display: none; }
   #coverImg { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--navy); display: block; }
+  .filters {
+    display: grid; gap: 8px; margin-top: 18px;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+  }
+  .filters legend { font-weight: 700; padding: 0 4px; }
+  .filters label {
+    display: flex; align-items: flex-start; gap: 10px; margin: 0; font-weight: 500; line-height: 1.35;
+  }
+  .filters input { width: auto; margin: 3px 0 0; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; position: relative; }
+  .card.is-pending { opacity: 0.72; }
   .card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--navy); }
   .card p { margin: 8px 10px 0; font-size: 13px; }
-  .card button { width: calc(100% - 20px); margin: 8px 10px; }
+  .card .meta { margin: 4px 10px 0; font-size: 12px; color: #5C564F; }
+  .card .actions { display: grid; gap: 6px; padding: 8px 10px 10px; }
+  .card button { width: 100%; margin: 0; }
+  .order-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .ghost { background: #fff !important; color: var(--navy) !important; border: 1px solid var(--line) !important; }
   .danger { background: #fff !important; color: #8A2E2E !important; border: 1px solid var(--line) !important; }
-  #msg { min-height: 1.5em; margin-top: 16px; }
+  .badge {
+    position: absolute; top: 8px; left: 8px; z-index: 2;
+    background: rgba(16,35,63,0.82); color: #fff; font-size: 11px; font-weight: 700;
+    padding: 4px 7px; border-radius: 999px;
+  }
+  .badge.is-pending { background: var(--gold); }
+  #msg { min-height: 1.5em; margin-top: 16px; white-space: pre-line; }
   .note { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .hint { font-size: 0.92rem; color: #5C564F; margin: 8px 0 0; }
 </style>
 </head>
 <body data-page="photos">
 <main>
-  <h1>Category photos</h1>
-  <p class="note">Sign in with the shop id and password. <strong>Take a photo</strong> opens the phone’s camera app. <strong>Choose from gallery</strong> picks a picture already on the phone.</p>
+  <h1>Product photos</h1>
+  <p class="note">Sign in with the shop id and password. <strong>Take a photo</strong> opens the phone’s camera app. You can take the next photo while the previous one is still saving.</p>
 
   <div id="gate">
     <label for="shopId">Id</label>
@@ -63,28 +83,38 @@
   </div>
 
   <div id="studio" hidden>
+    <fieldset class="filters">
+      <legend>Show</legend>
+      <label><input type="radio" name="photoView" value="product" checked> Selected product only — set website photo order</label>
+      <label><input type="radio" name="photoView" value="category"> All photos in the selected category</label>
+      <label><input type="radio" name="photoView" value="all"> All photos</label>
+    </fieldset>
+
     <label for="category">Category</label>
     <select id="category"></select>
+
+    <div id="productFields">
+      <label for="product">Product</label>
+      <select id="product"></select>
+      <p class="hint" id="orderHint">First photo here is the first photo shown on the website for this product. Use Move up / Move down to change the order.</p>
+    </div>
 
     <h2>Category cover</h2>
     <img id="coverImg" alt="" hidden>
     <p id="coverEmpty">No cover yet. Use Set as cover on a photo below.</p>
 
-    <label for="product">Product</label>
-    <select id="product"></select>
-
-    <div class="row">
+    <div class="row" id="captureRow">
       <label class="file-btn">Choose from gallery<input id="gallery" type="file" accept="image/*" multiple></label>
       <label class="file-btn">Take a photo<input id="camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
     </div>
 
-    <h2>Photos in this category</h2>
+    <h2 id="photosHeading">Photos for this product</h2>
     <div id="photos" class="grid"></div>
   </div>
 
   <p id="msg"></p>
 </main>
 <script src="assets/js/config.js?v=3"></script>
-<script src="assets/js/photos.js?v=3"></script>
+<script src="assets/js/photos.js?v=4"></script>
 </body>
 </html>

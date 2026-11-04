@@ -398,6 +398,46 @@ function setCategoryCover(id, password, category, url) {
   return { covers: covers };
 }
 
+function reorderProductPhotos(id, password, productId, urls) {
+  assertAdmin(id, password);
+  productId = String(productId || "").trim();
+  if (!productId) throw new Error("Choose a product.");
+  if (!urls || !urls.length) throw new Error("Choose the photo order.");
+  var ordered = [];
+  var seen = {};
+  for (var i = 0; i < urls.length; i++) {
+    var link = String(urls[i] || "").trim();
+    if (!link || seen[link]) continue;
+    if (!/^https:\/\/.{8,500}$/i.test(link)) continue;
+    seen[link] = true;
+    ordered.push(link);
+  }
+  if (!ordered.length) throw new Error("Choose the photo order.");
+  var table = sheetRows();
+  var idCol = table.headers.indexOf("id");
+  var photoCol = table.headers.indexOf("photos");
+  if (photoCol === -1) photoCol = table.headers.indexOf("photo");
+  if (idCol === -1 || photoCol === -1) throw new Error("The sheet needs id and photos columns.");
+  for (var r = 0; r < table.rows.length; r++) {
+    if (String(table.rows[r][idCol] || "").trim().toLowerCase() !== productId.toLowerCase()) continue;
+    var existing = splitPhotoLinks(table.rows[r][photoCol]);
+    var next = [];
+    ordered.forEach(function (url) {
+      for (var e = 0; e < existing.length; e++) {
+        if (samePhoto(existing[e], url)) {
+          next.push(existing[e]);
+          existing.splice(e, 1);
+          break;
+        }
+      }
+    });
+    existing.forEach(function (url) { next.push(url); });
+    table.sheet.getRange(r + 2, photoCol + 1).setValue(next.join("\n"));
+    return { photos: next };
+  }
+  throw new Error("That product was not found.");
+}
+
 function uploadPage() {
   var html = [
     "<!DOCTYPE html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
@@ -821,6 +861,11 @@ function doPost(e) {
       var cover = setCategoryCover(body.id, body.password, body.category, body.url);
       cover.ok = true;
       return json(cover);
+    }
+    if (action === "reorder") {
+      var ordered = reorderProductPhotos(body.id, body.password, body.productId, body.urls || []);
+      ordered.ok = true;
+      return json(ordered);
     }
     return json({ ok: false, error: "Unknown action." });
   } catch (err) {
