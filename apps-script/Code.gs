@@ -644,8 +644,22 @@ function shopToday() {
   return Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
 }
 
+function normalizeShopDate(value) {
+  if (Object.prototype.toString.call(value) === "[object Date]" && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, "Asia/Kolkata", "yyyy-MM-dd");
+  }
+  var text = String(value || "").trim();
+  var iso = text.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return iso[1] + "-" + iso[2] + "-" + iso[3];
+  var parsed = new Date(text);
+  if (!isNaN(parsed.getTime())) {
+    return Utilities.formatDate(parsed, "Asia/Kolkata", "yyyy-MM-dd");
+  }
+  return text;
+}
+
 function shiftShopDate(iso, days) {
-  var parts = String(iso || "").split("-");
+  var parts = String(normalizeShopDate(iso) || "").split("-");
   var date = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
   date.setUTCDate(date.getUTCDate() + days);
   return Utilities.formatDate(date, "UTC", "yyyy-MM-dd");
@@ -680,8 +694,10 @@ function statsRowFor(sheet, date) {
     last = 1;
   }
   if (last >= 2) {
-    var found = sheet.getRange(2, 1, last - 1, 1).createTextFinder(date).matchEntireCell(true).findNext();
-    if (found) return found.getRow();
+    var dates = sheet.getRange(2, 1, last, 1).getValues();
+    for (var i = 0; i < dates.length; i++) {
+      if (normalizeShopDate(dates[i][0]) === date) return i + 2;
+    }
   }
   var zeros = [];
   STAT_KEYS.forEach(function () { zeros.push(0); });
@@ -699,7 +715,7 @@ function notePerson(id, contacted, stats, statsRow) {
   var last = people.getLastRow();
   var found = null;
   if (last >= 2) {
-    found = people.getRange(2, 1, last - 1, 1).createTextFinder(id).matchEntireCell(true).findNext();
+    found = people.getRange(2, 1, last, 1).createTextFinder(id).matchEntireCell(true).findNext();
   }
   if (!found) {
     people.appendRow([id, new Date(), contacted ? 1 : 0]);
@@ -723,9 +739,9 @@ function bumpPage(date, page) {
   var sheet = ensureHiddenSheet("Site pages", ["date", "page", "count"]);
   var last = sheet.getLastRow();
   if (last >= 2) {
-    var dates = sheet.getRange(2, 1, last - 1, 2).getValues();
+    var dates = sheet.getRange(2, 1, last, 2).getValues();
     for (var i = 0; i < dates.length; i++) {
-      if (String(dates[i][0]) === date && String(dates[i][1]) === page) {
+      if (normalizeShopDate(dates[i][0]) === date && String(dates[i][1]) === page) {
         bumpCell(sheet, i + 2, 3);
         return;
       }
@@ -738,6 +754,7 @@ function recordTrack(params) {
   var event = String(params.event || "");
   var columns = { view: 2, check: 3, whatsapp: 6, call: 7, directions: 8, ask: 9, reserve: 10, instagram: 11 };
   if (!columns[event]) return;
+  if (String(params.admin || "") === "1") return;
   var id = String(params.vid || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 40);
   var page = String(params.p || "").replace(/[^a-z-]/g, "").slice(0, 24);
   var lock = LockService.getScriptLock();
@@ -762,12 +779,12 @@ function recordTrack(params) {
 function readStatRows() {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Site stats");
   if (!sheet || sheet.getLastRow() < 2) return [];
-  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 1 + STAT_KEYS.length).getValues().map(function (row) {
+  return sheet.getRange(2, 1, sheet.getLastRow(), 1 + STAT_KEYS.length).getValues().map(function (row) {
     var item = blankStatRow();
-    item.date = String(row[0] || "");
+    item.date = normalizeShopDate(row[0]);
     STAT_KEYS.forEach(function (key, index) { item[key] = Number(row[index + 1]) || 0; });
     return item;
-  }).filter(function (item) { return item.date; });
+  }).filter(function (item) { return /^\d{4}-\d{2}-\d{2}$/.test(item.date); });
 }
 
 function sumStatRows(rows) {
@@ -795,11 +812,12 @@ function readPageTotals(since) {
   var labels = { home: "Home", categories: "Categories", about: "About", contact: "Contact", location: "Visit", delivery: "Delivery" };
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Site pages");
   var totals = {};
+  since = normalizeShopDate(since);
   if (sheet && sheet.getLastRow() >= 2) {
-    sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues().forEach(function (row) {
-      var date = String(row[0] || "");
+    sheet.getRange(2, 1, sheet.getLastRow(), 3).getValues().forEach(function (row) {
+      var date = normalizeShopDate(row[0]);
       var page = String(row[1] || "");
-      if (!labels[page] || date < since) return;
+      if (!labels[page] || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < since) return;
       totals[page] = (totals[page] || 0) + (Number(row[2]) || 0);
     });
   }
@@ -812,7 +830,8 @@ function readShopStats() {
   var today = shopToday();
   var rows = readStatRows();
   function since(daysBack) {
-    return sumStatRows(rows.filter(function (row) { return row.date >= shiftShopDate(today, -daysBack); }));
+    var start = shiftShopDate(today, -daysBack);
+    return sumStatRows(rows.filter(function (row) { return row.date >= start && row.date <= today; }));
   }
   return {
     stats: true,

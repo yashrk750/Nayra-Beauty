@@ -371,11 +371,28 @@ function shopVisitorId() {
   }
 }
 
+function isShopAdminBrowsing() {
+  try {
+    if (sessionStorage.getItem("nayra_admin")) return true;
+    if (localStorage.getItem("nayra_admin_mode") === "1") return true;
+  } catch (e) { /* ignore */ }
+  return false;
+}
+
+function setShopAdminBrowsing(on) {
+  try {
+    if (on) localStorage.setItem("nayra_admin_mode", "1");
+    else localStorage.removeItem("nayra_admin_mode");
+  } catch (e) { /* ignore */ }
+}
+
 function trackShopEvent(eventName) {
-  if (document.body.dataset.page === "admin" || !STORE.catalogueJsonUrl) return;
+  const page = document.body.dataset.page || "";
+  if (page === "admin" || page === "photos" || !STORE.catalogueJsonUrl) return;
+  if (isShopAdminBrowsing()) return;
   try { if (sessionStorage.getItem("nayra_track_off")) return; } catch (e) { /* keep trying */ }
   const join = STORE.catalogueJsonUrl.includes("?") ? "&" : "?";
-  const url = `${STORE.catalogueJsonUrl}${join}page=track&event=${encodeURIComponent(eventName)}&vid=${encodeURIComponent(shopVisitorId())}&p=${encodeURIComponent(document.body.dataset.page || "")}&t=${Date.now()}`;
+  const url = `${STORE.catalogueJsonUrl}${join}page=track&event=${encodeURIComponent(eventName)}&vid=${encodeURIComponent(shopVisitorId())}&p=${encodeURIComponent(page)}&t=${Date.now()}`;
   fetch(url, { cache: "no-store" })
     .then((res) => res.json())
     .then((data) => {
@@ -387,7 +404,8 @@ function trackShopEvent(eventName) {
 }
 
 function trackShopVisit() {
-  if (document.body.dataset.page === "admin") return;
+  const page = document.body.dataset.page || "";
+  if (page === "admin" || page === "photos" || isShopAdminBrowsing()) return;
   trackShopEvent("view");
   try {
     if (sessionStorage.getItem("nayra_checked")) return;
@@ -397,7 +415,8 @@ function trackShopVisit() {
 }
 
 function trackShopClick(event) {
-  if (document.body.dataset.page === "admin") return;
+  const page = document.body.dataset.page || "";
+  if (page === "admin" || page === "photos" || isShopAdminBrowsing()) return;
   const link = event.target.closest("a[href]");
   if (!link) return;
   const href = link.href || "";
@@ -580,9 +599,11 @@ function initAdmin() {
   };
   document.getElementById("adminLogout")?.addEventListener("click", () => {
     try { sessionStorage.removeItem("nayra_admin"); } catch (e) { /* ignore */ }
+    setShopAdminBrowsing(false);
     location.reload();
   });
   if (adminSessionKey()) {
+    setShopAdminBrowsing(true);
     unlock();
     return;
   }
@@ -602,6 +623,7 @@ function initAdmin() {
           return;
         }
         try { sessionStorage.setItem("nayra_admin", key); } catch (e) { /* this tab still opens */ }
+        setShopAdminBrowsing(true);
         form.reset();
         unlock();
       })
