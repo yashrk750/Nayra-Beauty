@@ -42,14 +42,6 @@ function productSharePayload(product) {
   return { title, text, url };
 }
 
-function waMessageForProduct(product, intent) {
-  const label = product.categoryLabel || categoryLabel(product.category);
-  if (intent === "reserve") {
-    return `Hi Nayra Beauty! I'd like to reserve "${product.name}" (${label}). Could you hold it for me?`;
-  }
-  return `Hi Nayra Beauty! I'd like to ask about "${product.name}" (${label}). Is it available, and what's the price?`;
-}
-
 function canvasToJpegFile(source, name) {
   const width = source.naturalWidth || source.width;
   const height = source.naturalHeight || source.height;
@@ -149,32 +141,6 @@ async function shareProduct(product, photoUrl, trigger, imgEl) {
   } catch (error) {
     window.prompt("Copy this link to share:", payload.url);
   }
-}
-
-async function sendProductToWhatsApp(product, photoUrl, imgEl, intent, fallbackHref) {
-  const text = waMessageForProduct(product, intent);
-  try {
-    const file = await productPhotoFile(photoUrl, imgEl);
-    if (
-      file
-      && typeof navigator.share === "function"
-      && typeof navigator.canShare === "function"
-      && navigator.canShare({ files: [file], text })
-    ) {
-      await navigator.share({
-        files: [file],
-        title: `${product.name} — Nayra Beauty`,
-        text,
-      });
-      return;
-    }
-  } catch (error) {
-    if (error && error.name === "AbortError") return;
-  }
-  const href = fallbackHref || (intent === "reserve"
-    ? waLinkForReserve(product, photoUrl)
-    : waLinkForProduct(product, photoUrl));
-  window.open(href, "_blank", "noopener");
 }
 
 function scrollBehavior() {
@@ -373,10 +339,10 @@ function productCardHtml(product) {
     </article>`;
 }
 
-function renderCategoryTiles(targetId) {
+function renderCategoryTiles(targetId, items) {
   const el = document.getElementById(targetId);
   if (!el) return;
-  el.innerHTML = CATEGORIES.map((category) => {
+  el.innerHTML = visibleShopCategories(items || lastCatalogueItems).map((category) => {
     const images = categoryImageList(category);
     return `
       <a class="cat-card" href="category.html?cat=${encodeURIComponent(category.slug)}">
@@ -415,7 +381,7 @@ async function renderFeatured(targetId, { tag, category, limit = 4 } = {}) {
     el.innerHTML = statusCard("error");
     return;
   }
-  const filtered = items.filter((product) => matchesFeatured(product, { tag, category }));
+  const filtered = shopProducts(items).filter((product) => matchesFeatured(product, { tag, category }));
   const list = filtered.slice(0, limit);
   el.innerHTML = list.length ? list.map(productCardHtml).join("") : statusCard("empty");
   hydrateGalleries(el);
@@ -428,6 +394,8 @@ async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId 
   const count = document.getElementById(resultCountId);
   const banner = document.getElementById("tagBanner");
   const { items, status } = await loadCatalogue();
+  const shopItems = shopProducts(items);
+  const shopCats = visibleShopCategories(shopItems);
   const params = new URLSearchParams(location.search);
   let activeCat = params.get("cat") || "all";
   const activeTag = params.get("tag") || "";
@@ -441,7 +409,7 @@ async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId 
   }
 
   if (bar) {
-    bar.innerHTML = [{ slug: "all", label: "All products" }, ...CATEGORIES].map((category) => (
+    bar.innerHTML = [{ slug: "all", label: "All products" }, ...shopCats].map((category) => (
       `<button type="button" class="chip" data-slug="${escapeHtml(category.slug)}" aria-pressed="${category.slug === activeCat ? "true" : "false"}">${escapeHtml(category.label)}</button>`
     )).join("");
     bar.addEventListener("click", (event) => {
@@ -514,7 +482,7 @@ async function initCatalogueGrid({ gridId, filterBarId, searchId, resultCountId 
     syncHeading();
     syncBanner();
     const query = (search?.value || "").toLowerCase().trim();
-    const visible = items.filter((product) => {
+    const visible = shopItems.filter((product) => {
       const matchesCat = activeCat === "all" || product.category === activeCat;
       const haystack = [product.name, product.note, product.tags, categoryLabel(product.category)].join(" ").toLowerCase();
       const matchesQuery = !query || haystack.includes(query);
@@ -661,33 +629,6 @@ document.addEventListener("click", (event) => {
     const current = track && images.length ? images[slideIndex(track)] || images[0] : images[0];
     const photo = current ? (current.dataset.full || current.currentSrc || current.src) : "";
     shareProduct(product, photo, shareBtn, current);
-    return;
-  }
-  const waBtn = event.target.closest('[data-intent="ask"], [data-intent="reserve"], #lightboxWa, #lightboxReserve');
-  if (waBtn) {
-    event.preventDefault();
-    event.stopPropagation();
-    const intent = waBtn.id === "lightboxReserve" || waBtn.dataset.intent === "reserve" ? "reserve" : "ask";
-    let product = null;
-    let photo = "";
-    let imgEl = null;
-    if (waBtn.closest("#lightbox")) {
-      product = lightboxState.product;
-      photo = lightboxState.images[lightboxState.index] || "";
-      imgEl = document.getElementById("lightboxImg");
-    } else {
-      const card = waBtn.closest(".product-card");
-      product = readProduct(waBtn);
-      const track = card?.querySelector("[data-gallery]");
-      const images = track ? [...track.querySelectorAll("img")] : [];
-      imgEl = track && images.length ? images[slideIndex(track)] || images[0] : images[0];
-      photo = imgEl ? (imgEl.dataset.full || imgEl.currentSrc || imgEl.src) : "";
-    }
-    if (!product) {
-      window.open(waBtn.href, "_blank", "noopener");
-      return;
-    }
-    sendProductToWhatsApp(product, photo, imgEl, intent, waBtn.href);
     return;
   }
   const nav = event.target.closest(".gallery-nav");

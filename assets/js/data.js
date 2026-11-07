@@ -144,6 +144,21 @@ function productImageList(product) {
   return [...fromPhone, ...earlier];
 }
 
+function shopProducts(items) {
+  return (items || []).filter((product) => productImageList(product).length > 0);
+}
+
+function visibleShopCategories(items) {
+  const slugs = new Set(shopProducts(items).map((product) => product.category));
+  return CATEGORIES.filter((category) => slugs.has(category.slug));
+}
+
+let lastCatalogueItems = [];
+
+function rememberCatalogueItems(items) {
+  lastCatalogueItems = Array.isArray(items) ? items : [];
+}
+
 function categoryImageList(category) {
   return category.image ? splitImageLinks(category.image) : [];
 }
@@ -318,13 +333,12 @@ function loadCatalogue() {
 async function loadCatalogueOnce() {
   const params = new URLSearchParams(location.search);
   if (params.get("demo") === "1") {
-    return { items: CATALOGUE_DEMO.map(normalizeItem), status: "demo" };
+    const items = CATALOGUE_DEMO.map(normalizeItem);
+    rememberCatalogueItems(items);
+    return { items, status: "demo" };
   }
   if (params.get("fresh") === "1") {
     try { sessionStorage.removeItem(CACHE_KEY); } catch (e) { /* ignore */ }
-  } else {
-    const cached = readCatalogueCache();
-    if (cached) return { items: cached.map(normalizeItem), status: "cached" };
   }
 
   const [csvRows, jsonFeed] = await Promise.all([
@@ -346,8 +360,16 @@ async function loadCatalogueOnce() {
     syncCategoriesFromRows(rows);
     applyCategoryCovers(jsonFeed.covers);
     writeCatalogueCache(rows, jsonFeed.covers);
+    rememberCatalogueItems(rows);
     return { items: rows, status: "live" };
   }
+  const cached = readCatalogueCache();
+  if (cached && cached.length) {
+    const items = cached.map(normalizeItem);
+    rememberCatalogueItems(items);
+    return { items, status: "cached" };
+  }
+  rememberCatalogueItems([]);
   return { items: [], status: "error" };
 }
 

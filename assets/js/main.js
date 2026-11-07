@@ -105,7 +105,7 @@ function renderFooter() {
       <div>
         <h2>Shop</h2>
         <ul class="footer-links">
-          ${CATEGORIES.map((category) => `<li><a href="category.html?cat=${encodeURIComponent(category.slug)}">${escapeHtml(category.label)}</a></li>`).join("")}
+          ${visibleShopCategories(lastCatalogueItems).map((category) => `<li><a href="category.html?cat=${encodeURIComponent(category.slug)}">${escapeHtml(category.label)}</a></li>`).join("")}
         </ul>
       </div>
       <div>
@@ -218,9 +218,14 @@ function startHeroMotion(frame) {
 function renderHeroPhotos(items) {
   const el = document.getElementById("heroPhotos");
   if (!el || typeof CATEGORIES === "undefined") return;
-  const picks = CATEGORIES.slice(0, 3);
+  const shopItems = shopProducts(items || lastCatalogueItems);
+  const picks = visibleShopCategories(shopItems).slice(0, 3);
+  if (!picks.length) {
+    el.innerHTML = "";
+    return;
+  }
   el.innerHTML = picks.map((category) => {
-    const fromProducts = (items || [])
+    const fromProducts = shopItems
       .filter((product) => product.category === category.slug)
       .flatMap((product) => productImageList(product));
     const images = [...new Set([...(categoryImageList(category) || []), ...fromProducts])].filter(Boolean).slice(0, 6);
@@ -327,8 +332,11 @@ function applyCategoryHeading() {
 function showCategoryCover() {
   const img = document.getElementById("catCover");
   if (!img) return;
-  const category = CATEGORIES.find((item) => item.slug === new URLSearchParams(location.search).get("cat"));
-  const src = category ? categoryImageList(category)[0] : "";
+  const slug = new URLSearchParams(location.search).get("cat");
+  const category = visibleShopCategories(lastCatalogueItems).find((item) => item.slug === slug) || CATEGORIES.find((item) => item.slug === slug);
+  const src = category && shopProducts(lastCatalogueItems).some((product) => product.category === slug)
+    ? categoryImageList(category)[0]
+    : "";
   if (!src) {
     img.hidden = true;
     return;
